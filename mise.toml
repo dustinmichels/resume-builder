@@ -63,6 +63,39 @@ depends = ["build"]
 env = { CGO_ENABLED = "1", CGO_CFLAGS = "-O2 -g -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
 run = "go run -tags desktop ./server"
 
+[tasks."install:testing"]
+description = "Build this checkout as /Applications/Resume Testing.app, which runs beside an installed Resume Builder (shares its settings and data folder)"
+depends = ["build"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+work=build/testing
+app="$work/Resume Testing.app"
+rm -rf "$work"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+CGO_ENABLED=1 CGO_CFLAGS="-O2 -mmacosx-version-min=13.0" CGO_LDFLAGS="-mmacosx-version-min=13.0" \
+  go build -trimpath -tags "release desktop production testing" -o "$app/Contents/MacOS/resume-builder" ./server
+cp "$(mise which typst)" "$app/Contents/MacOS/typst"
+cp macos/AppIcon.icns "$app/Contents/Resources/"
+plist="$app/Contents/Info.plist"
+plutil -create xml1 "$plist"
+plutil -insert CFBundleExecutable -string resume-builder "$plist"
+plutil -insert CFBundleIconFile -string AppIcon "$plist"
+plutil -insert CFBundleIdentifier -string com.dustinmichels.resumebuilder.testing "$plist"
+plutil -insert CFBundleName -string "Resume Testing" "$plist"
+plutil -insert CFBundlePackageType -string APPL "$plist"
+plutil -insert CFBundleShortVersionString -string 0.0.0 "$plist"
+plutil -insert LSMinimumSystemVersion -string 13.0 "$plist"
+plutil -insert NSHighResolutionCapable -bool true "$plist"
+codesign --force --sign - "$app/Contents/MacOS/typst"
+codesign --force --sign - "$app"
+dest="/Applications/Resume Testing.app"
+rm -rf "$dest"
+mv "$app" "$dest"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
+echo "installed $dest"
+'''
+
 # ==============================================================================
 # Quality
 # ==============================================================================

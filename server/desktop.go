@@ -26,11 +26,12 @@ import (
 
 const (
 	appName = "Resume Builder"
-	appID   = "com.dustinmichels.resumebuilder"
 	helpURL = "https://github.com/dustinmichels/resume-builder#readme"
 )
 
 var (
+	// appID keys the single-instance lock; desktop_testing.go changes it.
+	appID  = "com.dustinmichels.resumebuilder"
 	app    *application.App
 	window *application.WebviewWindow
 	// logPath is where the app logs; "" if it can't.

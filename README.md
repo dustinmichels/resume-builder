@@ -108,6 +108,9 @@ default, or `mise run release minor|major|X.Y.Z`; the first release is `v0.1.0`.
 [dustinmichels/homebrew-tap](https://github.com/dustinmichels/homebrew-tap). `mise run package [version]` builds
 everything into `build/release/` without publishing; elsewhere than macOS it skips the Mac app.
 
+To try a checkout as an installed app, `mise run install:testing` puts it at `/Applications/Resume Testing.app`, which
+runs beside an installed Resume Builder and shares its settings and data folder.
+
 Last, it runs `scripts/update-cask.sh <version>`, which downloads the published `Resume-Builder.dmg`, hashes it, and
 commits the new `version` and `sha256` to `Casks/resume-builder.rb` in the tap through the GitHub API. If that step
 fails, the release is already out; rerun `mise run cask` (latest release) or `scripts/update-cask.sh <version>`.
