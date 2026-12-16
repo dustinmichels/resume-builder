@@ -24,6 +24,13 @@
 
 #set page(paper: "us-letter", margin: (x: st.margin * 1in, top: st.margin * 1in, bottom: st.margin * 0.5in))
 #set text(font: letter.style.font, size: base, fill: ink, hyphenate: false)
+// Word spaces at least 0.25em, as in resume.typ (pdftotext runs words
+// together at a narrower space).
+#show: body => context {
+  let space = measure[a b].width - measure[ab].width
+  set text(spacing: calc.max(1, 0.25 * base / space) * 100%)
+  body
+}
 #set par(leading: 0.65em, spacing: 0.65em)
 #show link: set text(fill: accent)
 

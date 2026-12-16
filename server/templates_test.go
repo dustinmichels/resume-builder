@@ -62,13 +62,13 @@ func TestPreviewUnknownTemplate(t *testing.T) {
 func TestListTemplates(t *testing.T) {
 	var list []TemplateInfo
 	decodeInto(t, newLibrary(t).call(t, "GET", "/api/templates", "", 200), &list)
-	if len(list) != 2 || list[0].ID != "" || list[1].ID != "julia" {
+	if len(list) != 3 || list[0].ID != "" || list[1].ID != "classic-bike" || list[2].ID != "julia" {
 		t.Fatalf("templates = %+v", list)
 	}
 	if classic := list[0]; classic.Name != "Classic" || len(classic.Icons) != 0 || strings.Join(classic.Features, ",") != "markers,uppercaseTitles" {
 		t.Errorf("classic = %+v", classic)
 	}
-	julia := list[1]
+	julia := list[2]
 	b, err := os.ReadFile("../template/icons/julia/icons.json")
 	if err != nil {
 		t.Fatal(err)

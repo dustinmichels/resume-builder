@@ -2,6 +2,11 @@
 
 ## 2026-12-15
 
+- **Cover letter bodies are edited as plain Markdown** in one text editor (paragraphs, `## ` subheadings, `- ` bullets,
+  bold, italic, links) instead of a list of paragraph, subheading and bullet cards.
+- **Classic Bike template**: the Classic layout with a faint line-drawn bike in the page background, top right.
+- The Classic resume and cover letter widen word spaces narrower than 0.25em, so text in Source Sans 3 no longer reads
+  as run-together words to parsers.
 - **Edits made in another app show up in the editor**: the open resume, its letter, contact and supervisor files are
   checked every couple of seconds, so an agent or text editor changing them no longer gets overwritten by the next
   autosave. With unsaved edits to the same file, the editor asks which version to keep.

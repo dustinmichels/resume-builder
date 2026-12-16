@@ -16,13 +16,45 @@
 #let muted = luma(95)
 #let base = st.fontSize * 1pt
 
-#set page(paper: "us-letter", margin: st.margin * 1in)
+// The Classic Bike template (style.template "classic-bike") is this layout
+// with a line-drawn road bike on the first page, in the top margin above the
+// right edge of the content, so it never sits behind text.
+#let bike = {
+  let c = accent.lighten(70%).to-hex()
+  image(bytes(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 122' fill='none' stroke='" + c + "' stroke-linecap='round' stroke-linejoin='round'>"
+      // tires and hubs
+      + "<g stroke-width='4'><circle cx='44' cy='84' r='34'/><circle cx='158' cy='84' r='34'/></g>"
+      + "<g stroke-width='1.2'><circle cx='44' cy='84' r='29'/><circle cx='158' cy='84' r='29'/>"
+      + "<path d='M44 55 V113 M15 84 H73 M23.5 63.5 L64.5 104.5 M23.5 104.5 L64.5 63.5 M158 55 V113 M129 84 H187 M137.5 63.5 L178.5 104.5 M137.5 104.5 L178.5 63.5'/></g>"
+      + "<g fill='" + c + "' stroke='none'><circle cx='44' cy='84' r='3.5'/><circle cx='158' cy='84' r='3.5'/></g>"
+      // frame, fork, seatpost and saddle, stem and drop bar
+      + "<path stroke-width='4' d='M44 84 L92 86 L79 38 L140 42 L92 86 M44 84 L78 44 M140 42 L144 54 Q150 68 158 84 M79 38 L76 26 M64 25 Q76 22 90 25 M140 42 L143 33 L153 32 Q166 32 164 44 Q162 52 154 51'/>"
+      // chainring, crank and pedal
+      + "<circle cx='92' cy='86' r='9' stroke-width='2.5'/>"
+      + "<path stroke-width='3.5' d='M92 86 L100 101 M94 101 H106'/></svg>",
+  ), height: 0.75 * st.margin * 1in)
+}
+#set page(
+  paper: "us-letter",
+  margin: st.margin * 1in,
+  background: if st.at("template", default: "") == "classic-bike" {
+    context if here().page() == 1 { place(top + right, dx: -st.margin * 1in, dy: 0.15 * st.margin * 1in, bike) }
+  },
+)
 #set text(
   font: st.font,
   size: base,
   fill: ink,
   hyphenate: false,
 )
+// Word spaces at least 0.25em: pdftotext runs words together at a narrower
+// space (Source Sans 3's is 0.2em). Fonts with wider spaces keep theirs.
+#show: body => context {
+  let space = measure[a b].width - measure[ab].width
+  set text(spacing: calc.max(1, 0.25 * base / space) * 100%)
+  body
+}
 #set par(leading: 0.42em, spacing: 0.55em)
 #show link: set text(fill: accent)
 

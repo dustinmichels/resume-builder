@@ -23,7 +23,8 @@ A letter renders with its resume's letter template, so the two always match:
 - **New** starts a letter. Its header lines start with the resume's last headline part, often your location.
 - **Heading**, **Greeting** and **Closing** (such as "Sincerely,"; your name is printed below it). Leave the closing
   empty to leave both off.
-- The body is a list of blocks: **Paragraph**, **Subheading** and **Bullets**. Drag to reorder.
+- The body is plain Markdown: a blank line between paragraphs, `## ` for a subheading, `- ` for bullets, and
+  `**bold**`, `*italic*` and `[links](https://…)` (⌘B and ⌘I toggle bold and italic).
 - Letters are clickable on the page like the resume. <kbd>Enter</kbd> in a paragraph starts the next one.
 - **Duplicate** and **Rename** sit next to the letter picker; × deletes it (to `.trash`, so nothing is lost).
 

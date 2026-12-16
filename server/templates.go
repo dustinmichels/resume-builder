@@ -42,6 +42,7 @@ type LineIcon struct {
 func (s *server) templates() []TemplateInfo {
 	return []TemplateInfo{
 		{ID: "", Name: "Classic", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
+		{ID: "classic-bike", Name: "Classic Bike", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
 		{ID: "julia", Name: "Julia", Features: []string{"entryIcons", "legend", "compactEntries", "entryBrackets"}, file: "julia.typ", letter: "julia-letter.typ", iconSet: "julia"},
 	}
 }

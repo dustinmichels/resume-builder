@@ -22,6 +22,11 @@ const PRESETS: Preset[] = [
     style: { accent: '#7a1a4a', font: 'Source Sans 3', fontSize: 10, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
   },
   {
+    name: 'Classic Bike',
+    description: 'Classic with a faint line-drawn bike in the top-right corner.',
+    style: { template: 'classic-bike', accent: '#7a1a4a', font: 'Helvetica Neue', fontSize: 9.5, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+  },
+  {
     name: 'Julia',
     description: 'Quicksand with Source Sans headings, gray accent, entry icons and legends.',
     style: { template: 'julia', accent: '#9c9a9b', font: 'Quicksand', fontSize: 8.8, margin: 0.4, leader: 'none', bullet: 'none', paragraphMarker: 'none' },
