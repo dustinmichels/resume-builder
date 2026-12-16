@@ -1,74 +1,83 @@
 <script lang="ts">
 /** A confirmation, or a question with one text answer when `value` is set. */
 export interface PromptRequest {
-  title: string
+  title: string;
   /** Line breaks are kept. */
-  message?: string
+  message?: string;
   /** Initial answer; omit for a plain confirmation. */
-  value?: string
-  placeholder?: string
+  value?: string;
+  placeholder?: string;
   /** The answer may be empty. */
-  optional?: boolean
+  optional?: boolean;
   /** Shows a "Choose…" button that fills in the answer from what this resolves ('' to keep it). */
-  browse?: () => Promise<string>
-  confirmLabel: string
-  danger?: boolean
+  browse?: () => Promise<string>;
+  confirmLabel: string;
+  /** Defaults to "Cancel". */
+  cancelLabel?: string;
+  danger?: boolean;
   /** Runs on confirm; the dialog stays open showing the error if it throws. */
-  run: (value: string) => unknown
+  run: (value: string) => unknown;
+  /** Runs when the dialog closes without confirming (Cancel, Escape, or another request replacing it). */
+  cancel?: () => void;
 }
 </script>
 
 <script setup lang="ts">
-import { nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
 
-const request = defineModel<PromptRequest | null>({ required: true })
+const request = defineModel<PromptRequest | null>({ required: true });
 
-const dialog = useTemplateRef<HTMLDialogElement>('dialog')
-const input = useTemplateRef<HTMLInputElement>('input')
-const value = shallowRef('')
-const busy = shallowRef(false)
-const error = shallowRef<string | null>(null)
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const input = useTemplateRef<HTMLInputElement>("input");
+const value = shallowRef("");
+const busy = shallowRef(false);
+const error = shallowRef<string | null>(null);
 
-watch(request, async (next) => {
-  error.value = null
+// Set once a request's run succeeds, so closing it doesn't count as cancelling.
+let confirmed: PromptRequest | null = null;
+
+watch(request, async (next, previous) => {
+  if (previous && previous !== confirmed) previous.cancel?.();
+  error.value = null;
   if (!next) {
-    dialog.value?.close()
-    return
+    dialog.value?.close();
+    return;
   }
-  value.value = next.value ?? ''
-  await nextTick()
-  if (!dialog.value?.open) dialog.value?.showModal()
-  input.value?.select()
-})
+  value.value = next.value ?? "";
+  await nextTick();
+  if (!dialog.value?.open) dialog.value?.showModal();
+  input.value?.select();
+});
 
 async function submit() {
-  const current = request.value
-  if (!current || busy.value) return
-  busy.value = true
-  error.value = null
+  const current = request.value;
+  if (!current || busy.value) return;
+  busy.value = true;
+  error.value = null;
   try {
-    await current.run(value.value.trim())
-    if (request.value === current) request.value = null
+    await current.run(value.value.trim());
+    confirmed = current;
+    if (request.value === current) request.value = null;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = e instanceof Error ? e.message : String(e);
   } finally {
-    busy.value = false
+    busy.value = false;
   }
 }
 
 function onCancel(event: Event) {
-  if (busy.value) event.preventDefault()
+  if (busy.value) event.preventDefault();
 }
 
 async function browse() {
-  const current = request.value
-  if (!current?.browse) return
-  error.value = null
+  const current = request.value;
+  if (!current?.browse) return;
+  error.value = null;
   try {
-    const chosen = await current.browse()
-    if (chosen && request.value === current) value.value = chosen
+    const chosen = await current.browse();
+    if (chosen && request.value === current) value.value = chosen;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = e instanceof Error ? e.message : String(e);
   }
 }
 </script>
@@ -88,13 +97,22 @@ async function browse() {
           :required="!request.optional"
           :aria-label="request.title"
         />
-        <button v-if="request.browse" class="btn" type="button" :disabled="busy" @click="browse">Choose…</button>
+        <button v-if="request.browse" class="btn" type="button" :disabled="busy" @click="browse">
+          Choose…
+        </button>
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="buttons">
-        <button class="btn btn-quiet" type="button" :disabled="busy" @click="request = null">Cancel</button>
-        <button class="btn" :class="request.danger ? 'btn-danger' : 'btn-primary'" type="submit" :disabled="busy">
-          {{ busy ? 'Working…' : request.confirmLabel }}
+        <button class="btn btn-quiet" type="button" :disabled="busy" @click="request = null">
+          {{ request.cancelLabel ?? "Cancel" }}
+        </button>
+        <button
+          class="btn"
+          :class="request.danger ? 'btn-danger' : 'btn-primary'"
+          type="submit"
+          :disabled="busy"
+        >
+          {{ busy ? "Working…" : request.confirmLabel }}
         </button>
       </div>
     </form>

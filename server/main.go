@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -92,6 +93,11 @@ func newServer(templatePath, configPath, legacyPath string) (*server, error) {
 	c, err := loadConfig(configPath)
 	if err != nil {
 		return nil, err
+	}
+	if c.DataDir != "" {
+		if err := migrateLetters(c.DataDir); err != nil {
+			log.Printf("cover letters: %v", err)
+		}
 	}
 	return &server{templatePath: templatePath, configPath: configPath, legacyPath: legacyPath, dataDir: c.DataDir, links: newLinkChecker(),
 		pages: pageCache{svgs: map[string][]byte{}, gens: map[string][2][]string{}}}, nil

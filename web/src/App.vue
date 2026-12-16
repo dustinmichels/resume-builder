@@ -1,32 +1,62 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch, type Ref } from 'vue'
-import { api, download, inApp, type ExportFormat } from './api'
-import BasicsEditor from './components/BasicsEditor.vue'
-import ContactEditor from './components/ContactEditor.vue'
-import CoverLetterBar from './components/CoverLetterBar.vue'
-import CoverLetterEditor from './components/CoverLetterEditor.vue'
-import DownloadMenu, { type DownloadItem } from './components/DownloadMenu.vue'
-import PreviewPane from './components/PreviewPane.vue'
-import PromptDialog, { type PromptRequest } from './components/PromptDialog.vue'
-import ResumeMenu from './components/ResumeMenu.vue'
-import SectionsEditor from './components/SectionsEditor.vue'
-import SetupScreen from './components/SetupScreen.vue'
-import StyleEditor from './components/StyleEditor.vue'
-import TemplateGallery from './components/TemplateGallery.vue'
-import SupervisorsEditor from './components/SupervisorsEditor.vue'
-import VersionsPanel from './components/VersionsPanel.vue'
-import { useCoverLetters } from './composables/useCoverLetters'
-import { useLibrary } from './composables/useLibrary'
-import { useChecks } from './composables/useChecks'
-import { DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS, usePreview } from './composables/usePreview'
-import { provideTemplate } from './composables/useTemplates'
-import { useUndoHistory } from './composables/useUndoHistory'
-import { provideReveal } from './reveal'
-import type { LetterDoc } from './types'
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type Ref,
+} from "vue";
+import { api, download, inApp, type ExportFormat } from "./api";
+import BasicsEditor from "./components/BasicsEditor.vue";
+import ContactEditor from "./components/ContactEditor.vue";
+import CoverLetterBar from "./components/CoverLetterBar.vue";
+import CoverLetterEditor from "./components/CoverLetterEditor.vue";
+import DownloadMenu, { type DownloadItem } from "./components/DownloadMenu.vue";
+import PreviewPane from "./components/PreviewPane.vue";
+import PromptDialog, { type PromptRequest } from "./components/PromptDialog.vue";
+import ResumeMenu from "./components/ResumeMenu.vue";
+import SectionsEditor from "./components/SectionsEditor.vue";
+import SetupScreen from "./components/SetupScreen.vue";
+import StyleEditor from "./components/StyleEditor.vue";
+import TemplateGallery from "./components/TemplateGallery.vue";
+import SupervisorsEditor from "./components/SupervisorsEditor.vue";
+import VersionsPanel from "./components/VersionsPanel.vue";
+import { useCoverLetters } from "./composables/useCoverLetters";
+import { useLibrary } from "./composables/useLibrary";
+import { useChecks } from "./composables/useChecks";
+import { DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS, usePreview } from "./composables/usePreview";
+import { provideTemplate } from "./composables/useTemplates";
+import { useUndoHistory } from "./composables/useUndoHistory";
+import { provideReveal } from "./reveal";
+import type { LetterDoc } from "./types";
 
-const library = useLibrary()
-const { settings, resumes, currentId, error: libraryError } = library
-const { doc, contact, supervisors, letter, letterId, status, error: saveError, save } = library.resume
+const library = useLibrary(
+  (file) =>
+    new Promise((resolve) => {
+      prompt.value = {
+        title: `${file} was changed in another app`,
+        message:
+          "You also have unsaved edits to it here. Use the file's version (Undo brings your edits back), or keep your edits and save them over it (the file's version is kept in Versions).",
+        confirmLabel: "Use File's Version",
+        cancelLabel: "Keep My Edits",
+        run: () => resolve(true),
+        cancel: () => resolve(false),
+      };
+    }),
+);
+const { settings, resumes, currentId, error: libraryError } = library;
+const {
+  doc,
+  contact,
+  supervisors,
+  letter,
+  letterId,
+  status,
+  error: saveError,
+  save,
+} = library.resume;
 const {
   letters,
   loaded: lettersLoaded,
@@ -35,85 +65,92 @@ const {
   duplicate: duplicateLetter,
   rename: renameLetter,
   remove: removeLetter,
-} = useCoverLetters(currentId, library.resume)
+} = useCoverLetters(currentId, library.resume);
 
-const PANELS = { content: 'Content', style: 'Style', letters: 'Cover letters', contact: 'Contact', supervisors: 'Supervisors', versions: 'Versions' } as const
-const panel = shallowRef<keyof typeof PANELS>('content')
+const PANELS = {
+  content: "Content",
+  style: "Style",
+  letters: "Cover letters",
+  contact: "Contact",
+  supervisors: "Supervisors",
+  versions: "Versions",
+} as const;
+const panel = shallowRef<keyof typeof PANELS>("content");
 
 /** The open letter with its resume's name and style, while the Cover letters tab shows it. */
 const letterDoc = computed<LetterDoc | null>(() =>
-  panel.value === 'letters' && doc.value && letter.value
+  panel.value === "letters" && doc.value && letter.value
     ? { basics: doc.value.basics, style: doc.value.style, letter: letter.value }
     : null,
-)
+);
 /** The page preview, downloads and undo follow the letter while it is shown, else the resume. */
-const onLetter = computed(() => letterDoc.value !== null)
-const pick = <T,>(forResume: Readonly<Ref<T>>, forLetter: Readonly<Ref<T>>) =>
-  computed(() => (onLetter.value ? forLetter.value : forResume.value))
+const onLetter = computed(() => letterDoc.value !== null);
+const pick = <T>(forResume: Readonly<Ref<T>>, forLetter: Readonly<Ref<T>>) =>
+  computed(() => (onLetter.value ? forLetter.value : forResume.value));
 
-const resumePreview = usePreview('resume', doc)
-const letterPreview = usePreview('letter', letterDoc)
-const preview = pick(resumePreview.preview, letterPreview.preview)
-const pending = pick(resumePreview.pending, letterPreview.pending)
-const renderError = pick(resumePreview.error, letterPreview.error)
+const resumePreview = usePreview("resume", doc);
+const letterPreview = usePreview("letter", letterDoc);
+const preview = pick(resumePreview.preview, letterPreview.preview);
+const pending = pick(resumePreview.pending, letterPreview.pending);
+const renderError = pick(resumePreview.error, letterPreview.error);
 // Tags: pdfinfo takes about a second, so they come apart from the pages.
-const resumeA11y = useChecks('resume', 'a11y', PREVIEW_DEBOUNCE_MS, doc)
-const letterA11y = useChecks('letter', 'a11y', PREVIEW_DEBOUNCE_MS, letterDoc)
-const a11yChecks = pick(resumeA11y.checks, letterA11y.checks)
-const a11yError = pick(resumeA11y.error, letterA11y.error)
+const resumeA11y = useChecks("resume", "a11y", PREVIEW_DEBOUNCE_MS, doc);
+const letterA11y = useChecks("letter", "a11y", PREVIEW_DEBOUNCE_MS, letterDoc);
+const a11yChecks = pick(resumeA11y.checks, letterA11y.checks);
+const a11yError = pick(resumeA11y.error, letterA11y.error);
 // Web links: requests reach other sites, so wait for a pause in typing.
-const resumeLinks = useChecks('resume', 'links', 1000, doc)
-const letterLinks = useChecks('letter', 'links', 1000, letterDoc)
-const linkChecks = pick(resumeLinks.checks, letterLinks.checks)
-const linkError = pick(resumeLinks.error, letterLinks.error)
-const resumeHistory = useUndoHistory(doc)
-const letterHistory = useUndoHistory(letter)
-const canUndo = pick(resumeHistory.canUndo, letterHistory.canUndo)
-const canRedo = pick(resumeHistory.canRedo, letterHistory.canRedo)
-const undo = () => (onLetter.value ? letterHistory : resumeHistory).undo()
-const redo = () => (onLetter.value ? letterHistory : resumeHistory).redo()
+const resumeLinks = useChecks("resume", "links", 1000, doc);
+const letterLinks = useChecks("letter", "links", 1000, letterDoc);
+const linkChecks = pick(resumeLinks.checks, letterLinks.checks);
+const linkError = pick(resumeLinks.error, letterLinks.error);
+const resumeHistory = useUndoHistory(doc);
+const letterHistory = useUndoHistory(letter);
+const canUndo = pick(resumeHistory.canUndo, letterHistory.canUndo);
+const canRedo = pick(resumeHistory.canRedo, letterHistory.canRedo);
+const undo = () => (onLetter.value ? letterHistory : resumeHistory).undo();
+const redo = () => (onLetter.value ? letterHistory : resumeHistory).redo();
 
-const exportError = shallowRef<string | null>(null)
-const exporting = shallowRef<ExportFormat | null>(null)
+const exportError = shallowRef<string | null>(null);
+const exporting = shallowRef<ExportFormat | null>(null);
 /** What was just saved through the app's Save dialog, shown on its button for a moment. */
-const saved = shallowRef<ExportFormat | 'other' | null>(null)
-let savedTimer: ReturnType<typeof setTimeout> | undefined
-const actionError = shallowRef<string | null>(null)
-const prompt = shallowRef<PromptRequest | null>(null)
-const sidebar = useTemplateRef<HTMLElement>('sidebar')
-const importInput = useTemplateRef<HTMLInputElement>('importInput')
-const revealing = provideReveal()
-provideTemplate(() => doc.value?.style)
-const syncing = shallowRef(false)
+const saved = shallowRef<ExportFormat | "other" | null>(null);
+let savedTimer: ReturnType<typeof setTimeout> | undefined;
+const actionError = shallowRef<string | null>(null);
+const prompt = shallowRef<PromptRequest | null>(null);
+const sidebar = useTemplateRef<HTMLElement>("sidebar");
+const importInput = useTemplateRef<HTMLInputElement>("importInput");
+const revealing = provideReveal();
+provideTemplate(() => doc.value?.style);
+const syncing = shallowRef(false);
 /** What the last sync did; cleared once the saved resume changes. */
-const synced = shallowRef<string | null>(null)
+const synced = shallowRef<string | null>(null);
 /** Why the resume just imported doesn't look like its file; it goes once another resume opens. */
-const importWarning = shallowRef<{ id: string; text: string } | null>(null)
+const importWarning = shallowRef<{ id: string; text: string } | null>(null);
 watch(currentId, (id) => {
-  synced.value = null
-  if (importWarning.value?.id !== id) importWarning.value = null
-})
+  synced.value = null;
+  if (importWarning.value?.id !== id) importWarning.value = null;
+});
 watch(status, (s) => {
-  if (s !== 'saved') synced.value = null
-})
+  if (s !== "saved") synced.value = null;
+});
 
 const STATUS_LABELS = {
-  loading: 'Loading…',
-  saved: 'Saved',
-  unsaved: 'Unsaved changes',
-  saving: 'Saving…',
-  error: 'Not saved',
-} as const
+  loading: "Loading…",
+  saved: "Saved",
+  unsaved: "Unsaved changes",
+  saving: "Saving…",
+  error: "Not saved",
+} as const;
 
 const fileBase = computed(() => {
-  const name = doc.value?.basics.name || 'Resume'
-  return onLetter.value ? `${name} - Cover Letter - ${letterId.value}` : `${name} - Resume`
-})
+  const name = doc.value?.basics.name || "Resume";
+  return onLetter.value ? `${name} - Cover Letter - ${letterId.value}` : `${name} - Resume`;
+});
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
-const UNDO_KEYS = IS_MAC ? '⌘Z' : 'Ctrl+Z'
-const REDO_KEYS = IS_MAC ? '⇧⌘Z' : 'Ctrl+Y'
-const REVEAL_LABEL = IS_MAC ? 'Open in Finder' : 'Open folder'
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const UNDO_KEYS = IS_MAC ? "⌘Z" : "Ctrl+Z";
+const REDO_KEYS = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
+const REVEAL_LABEL = IS_MAC ? "Open in Finder" : "Open folder";
 
 /**
  * Undo/redo keys act on the shown document (the resume, or the letter on the
@@ -121,73 +158,106 @@ const REVEAL_LABEL = IS_MAC ? 'Open in Finder' : 'Open folder'
  * document editors ([data-resume-undo]) and dialogs keep the browser's own undo.
  */
 function onUndoKey(e: KeyboardEvent) {
-  if (e.isComposing || e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return
-  const key = e.key.toLowerCase()
-  const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && !IS_MAC && !e.shiftKey)
-  if (key !== 'z' && !isRedo) return
-  const target = e.target instanceof Element ? e.target : null
-  if (target?.closest('dialog')) return
-  if (target?.closest('input, textarea, select, [contenteditable]') && !target.closest('[data-resume-undo]')) return
-  e.preventDefault()
-  if (isRedo) redo()
-  else undo()
+  if (e.isComposing || e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
+  const key = e.key.toLowerCase();
+  const isRedo = (key === "z" && e.shiftKey) || (key === "y" && !IS_MAC && !e.shiftKey);
+  if (key !== "z" && !isRedo) return;
+  const target = e.target instanceof Element ? e.target : null;
+  if (target?.closest("dialog")) return;
+  if (
+    target?.closest("input, textarea, select, [contenteditable]") &&
+    !target.closest("[data-resume-undo]")
+  )
+    return;
+  e.preventDefault();
+  if (isRedo) redo();
+  else undo();
 }
-window.addEventListener('keydown', onUndoKey)
-onScopeDispose(() => window.removeEventListener('keydown', onUndoKey))
+window.addEventListener("keydown", onUndoKey);
+onScopeDispose(() => window.removeEventListener("keydown", onUndoKey));
 
-const EXPORT_LABELS = { pdf: 'PDF', docx: 'Word', md: 'Markdown' } as const
+const EXPORT_LABELS = { pdf: "PDF", docx: "Word", md: "Markdown" } as const;
 
 /** Downloads, or saves through the app's Save dialog; failures show in the toolbar under `label`. */
-async function saveFile(what: ExportFormat | 'other', label: string, data: () => Blob | Promise<Blob>, filename: string) {
-  exportError.value = null
-  saved.value = null
+async function saveFile(
+  what: ExportFormat | "other",
+  label: string,
+  data: () => Blob | Promise<Blob>,
+  filename: string,
+) {
+  exportError.value = null;
+  saved.value = null;
   try {
     if ((await download(await data(), filename)) && inApp.value) {
-      saved.value = what
-      clearTimeout(savedTimer)
-      savedTimer = setTimeout(() => (saved.value = null), 2000)
+      saved.value = what;
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(() => (saved.value = null), 2000);
     }
   } catch (e) {
-    exportError.value = `${label} failed: ${e instanceof Error ? e.message : e}`
+    exportError.value = `${label} failed: ${e instanceof Error ? e.message : e}`;
   }
 }
 
 async function downloadExport(format: ExportFormat) {
-  const shown = letterDoc.value ?? doc.value
-  if (!shown) return
-  exporting.value = format
+  const shown = letterDoc.value ?? doc.value;
+  if (!shown) return;
+  exporting.value = format;
   try {
-    const kind = onLetter.value ? 'letter' : 'resume'
-    await saveFile(format, `${EXPORT_LABELS[format]} export`, () => api.exportAs(kind, format, JSON.stringify(shown)), `${fileBase.value}.${format}`)
+    const kind = onLetter.value ? "letter" : "resume";
+    await saveFile(
+      format,
+      `${EXPORT_LABELS[format]} export`,
+      () => api.exportAs(kind, format, JSON.stringify(shown)),
+      `${fileBase.value}.${format}`,
+    );
   } finally {
-    exporting.value = null
+    exporting.value = null;
   }
 }
 
 function downloadText() {
-  const text = preview.value?.text
-  if (text !== undefined) saveFile('other', 'Saving the text', () => new Blob([text], { type: 'text/plain' }), `${fileBase.value}.txt`)
+  const text = preview.value?.text;
+  if (text !== undefined)
+    saveFile(
+      "other",
+      "Saving the text",
+      () => new Blob([text], { type: "text/plain" }),
+      `${fileBase.value}.txt`,
+    );
 }
 
 function downloadJson() {
-  if (!doc.value) return
+  if (!doc.value) return;
   // The whole resume, style included, so Import JSON… brings back its template; a letter's content only.
-  const { style: _, ...letterContent } = letterDoc.value?.letter ?? {}
-  const content = letterDoc.value ? { name: doc.value.basics.name, ...letterContent } : doc.value
-  saveFile('other', 'Saving the JSON', () => new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }), `${fileBase.value}.json`)
+  const { style: _, ...letterContent } = letterDoc.value?.letter ?? {};
+  const content = letterDoc.value ? { name: doc.value.basics.name, ...letterContent } : doc.value;
+  saveFile(
+    "other",
+    "Saving the JSON",
+    () => new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }),
+    `${fileBase.value}.json`,
+  );
 }
 
 const downloadItems = computed<DownloadItem[]>(() => [
-  { label: 'Plain text (.txt)', disabled: !preview.value, action: downloadText },
-  { label: 'JSON (.json)', disabled: !doc.value, action: downloadJson },
-  { label: 'Markdown (.md)', disabled: !doc.value || !!exporting.value, action: () => downloadExport('md') },
-  { label: 'Word (.docx)', disabled: !doc.value || !!exporting.value, action: () => downloadExport('docx') },
-])
+  { label: "Plain text (.txt)", disabled: !preview.value, action: downloadText },
+  { label: "JSON (.json)", disabled: !doc.value, action: downloadJson },
+  {
+    label: "Markdown (.md)",
+    disabled: !doc.value || !!exporting.value,
+    action: () => downloadExport("md"),
+  },
+  {
+    label: "Word (.docx)",
+    disabled: !doc.value || !!exporting.value,
+    action: () => downloadExport("docx"),
+  },
+]);
 const downloadMenuLabel = computed(() => {
-  if (exporting.value && exporting.value !== 'pdf') return 'Exporting…'
-  if (saved.value && saved.value !== 'pdf') return 'Saved'
-  return null
-})
+  if (exporting.value && exporting.value !== "pdf") return "Exporting…";
+  if (saved.value && saved.value !== "pdf") return "Saved";
+  return null;
+});
 
 /**
  * Shows a value opened on the page in its panel (Content, or Cover letters for
@@ -196,145 +266,151 @@ const downloadMenuLabel = computed(() => {
  * window, so the stacked narrow layout stays on the preview.
  */
 async function revealInSidebar(path: string) {
-  panel.value = path.startsWith('letter.') ? 'letters' : 'content'
-  revealing.value = path
-  await nextTick()
-  revealing.value = null
-  const field = sidebar.value?.querySelector<HTMLElement>(`[data-path="${path}"]`)
-  const scroller = field?.closest<HTMLElement>('.editor-scroll')
-  if (!field || !scroller) return
-  const view = scroller.getBoundingClientRect()
-  const box = field.getBoundingClientRect()
+  panel.value = path.startsWith("letter.") ? "letters" : "content";
+  revealing.value = path;
+  await nextTick();
+  revealing.value = null;
+  const field = sidebar.value?.querySelector<HTMLElement>(`[data-path="${path}"]`);
+  const scroller = field?.closest<HTMLElement>(".editor-scroll");
+  if (!field || !scroller) return;
+  const view = scroller.getBoundingClientRect();
+  const box = field.getBoundingClientRect();
   if (box.top < view.top || box.bottom > view.bottom) {
-    const margin = Math.max(0, (view.height - box.height) / 2)
-    scroller.scrollTo({ top: scroller.scrollTop + box.top - view.top - margin, behavior: 'smooth' })
+    const margin = Math.max(0, (view.height - box.height) / 2);
+    scroller.scrollTo({
+      top: scroller.scrollTop + box.top - view.top - margin,
+      behavior: "smooth",
+    });
   }
-  field.classList.remove('revealed')
-  void field.offsetWidth // restart the animation
-  field.classList.add('revealed')
-  field.addEventListener('animationend', () => field.classList.remove('revealed'), { once: true })
+  field.classList.remove("revealed");
+  void field.offsetWidth; // restart the animation
+  field.classList.add("revealed");
+  field.addEventListener("animationend", () => field.classList.remove("revealed"), { once: true });
 }
 
 async function switchResume(id: string) {
-  actionError.value = null
+  actionError.value = null;
   try {
-    await library.switchTo(id)
+    await library.switchTo(id);
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : String(e)
+    actionError.value = e instanceof Error ? e.message : String(e);
   }
 }
 
 async function revealResume() {
-  if (!currentId.value) return
-  actionError.value = null
+  if (!currentId.value) return;
+  actionError.value = null;
   try {
-    await api.revealResume(currentId.value)
+    await api.revealResume(currentId.value);
   } catch (e) {
-    actionError.value = `${REVEAL_LABEL} failed: ${e instanceof Error ? e.message : e}`
+    actionError.value = `${REVEAL_LABEL} failed: ${e instanceof Error ? e.message : e}`;
   }
 }
 
 /** Brings resume.md, resume.docx and resume.pdf (and each version's and letter's copies) up to date with the saved resume. */
 async function syncFiles() {
-  const id = currentId.value
-  if (!id) return
-  syncing.value = true
-  synced.value = null
-  actionError.value = null
+  const id = currentId.value;
+  if (!id) return;
+  syncing.value = true;
+  synced.value = null;
+  actionError.value = null;
   try {
-    const { written, failed } = await library.syncFiles()
-    if (id !== currentId.value) return
+    const { written, failed } = await library.syncFiles();
+    if (id !== currentId.value) return;
     if (failed.length) {
-      actionError.value = `Could not sync ${failed.map((f) => `${f.file} (${f.error})`).join('; ')}`
+      actionError.value = `Could not sync ${failed.map((f) => `${f.file} (${f.error})`).join("; ")}`;
     } else {
-      synced.value = written.length ? `Updated ${written.join(', ')}.` : 'All files up to date.'
+      synced.value = written.length ? `Updated ${written.join(", ")}.` : "All files up to date.";
     }
   } catch (e) {
-    actionError.value = `Sync failed: ${e instanceof Error ? e.message : e}`
+    actionError.value = `Sync failed: ${e instanceof Error ? e.message : e}`;
   } finally {
-    syncing.value = false
+    syncing.value = false;
   }
 }
 
 function promptCreate() {
   prompt.value = {
-    title: 'New resume',
-    value: 'New resume',
-    placeholder: 'Name',
-    confirmLabel: 'Create',
+    title: "New resume",
+    value: "New resume",
+    placeholder: "Name",
+    confirmLabel: "Create",
     run: library.create,
-  }
+  };
 }
 
 /** Asks for the name of the resume in the picked JSON file, named after the file (less the download's " - Resume"). */
 async function onImportPicked() {
-  const input = importInput.value
-  const file = input?.files?.[0]
-  if (!input || !file) return
-  input.value = '' // picking the same file again still fires change
-  actionError.value = null
-  let text: string
+  const input = importInput.value;
+  const file = input?.files?.[0];
+  if (!input || !file) return;
+  input.value = ""; // picking the same file again still fires change
+  actionError.value = null;
+  let text: string;
   try {
-    text = await file.text()
+    text = await file.text();
   } catch (e) {
-    actionError.value = `Could not read ${file.name}: ${e instanceof Error ? e.message : e}`
-    return
+    actionError.value = `Could not read ${file.name}: ${e instanceof Error ? e.message : e}`;
+    return;
   }
   prompt.value = {
-    title: 'Import resume',
+    title: "Import resume",
     message: `Creates a resume from ${file.name}. Style settings the file lacks come from the Classic template, as does a template this version doesn't have.`,
-    value: file.name.replace(/\.json$/i, '').replace(/ - Resume$/, ''),
-    placeholder: 'Name',
-    confirmLabel: 'Import',
+    value: file.name.replace(/\.json$/i, "").replace(/ - Resume$/, ""),
+    placeholder: "Name",
+    confirmLabel: "Import",
     run: async (name) => {
-      const unknown = await library.importJson(name, text)
+      const unknown = await library.importJson(name, text);
       if (unknown && currentId.value) {
-        importWarning.value = { id: currentId.value, text: `This version has no “${unknown}” template, so the imported resume uses Classic.` }
+        importWarning.value = {
+          id: currentId.value,
+          text: `This version has no “${unknown}” template, so the imported resume uses Classic.`,
+        };
       }
     },
-  }
+  };
 }
 
 function promptDuplicate() {
   prompt.value = {
     title: `Duplicate “${currentId.value}”`,
     value: `${currentId.value} copy`,
-    placeholder: 'Name',
-    confirmLabel: 'Duplicate',
+    placeholder: "Name",
+    confirmLabel: "Duplicate",
     run: library.duplicate,
-  }
+  };
 }
 
 function promptRename() {
   prompt.value = {
     title: `Rename “${currentId.value}”`,
-    value: currentId.value ?? '',
-    placeholder: 'Name',
-    confirmLabel: 'Rename',
+    value: currentId.value ?? "",
+    placeholder: "Name",
+    confirmLabel: "Rename",
     run: library.rename,
-  }
+  };
 }
 
 function promptDelete() {
   prompt.value = {
     title: `Delete “${currentId.value}”?`,
     message: `The resume and its versions are moved to the .trash folder inside your data folder (${settings.value?.dataDir}/.trash), where you can recover them.`,
-    confirmLabel: 'Delete',
+    confirmLabel: "Delete",
     danger: true,
     run: library.remove,
-  }
+  };
 }
 
 function promptSettings() {
   prompt.value = {
-    title: 'Data folder',
-    message: `Resumes and their versions are saved in:\n${settings.value?.dataDir}\n\nTo use another folder, ${inApp.value ? 'choose it or ' : ''}enter its path. It is created if needed; existing files are not moved.`,
-    value: settings.value?.dataDir ?? '',
+    title: "Data folder",
+    message: `Resumes and their versions are saved in:\n${settings.value?.dataDir}\n\nTo use another folder, ${inApp.value ? "choose it or " : ""}enter its path. It is created if needed; existing files are not moved.`,
+    value: settings.value?.dataDir ?? "",
     placeholder: settings.value?.defaultDataDir,
     browse: inApp.value ? api.chooseFolder : undefined,
-    confirmLabel: 'Switch folder',
+    confirmLabel: "Switch folder",
     run: library.setDataDir,
-  }
+  };
 }
 </script>
 
@@ -368,7 +444,9 @@ function promptSettings() {
         @click="revealResume"
       >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+          <path
+            d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+          />
         </svg>
       </button>
       <div class="save-group">
@@ -385,21 +463,38 @@ function promptSettings() {
           class="sync-files"
           :class="{ synced }"
           type="button"
-          :title="synced ?? 'Save, then write Markdown and PDF copies beside resume.json, each version and each cover letter.'"
+          :title="
+            synced ??
+            'Save, then write Markdown and PDF copies beside resume.json, each version and each cover letter.'
+          "
           :disabled="!currentId || syncing"
           @click="syncFiles"
         >
-          {{ syncing ? 'Syncing…' : synced ? 'Files synced' : 'Sync files' }}
+          {{ syncing ? "Syncing…" : synced ? "Files synced" : "Sync files" }}
         </button>
       </div>
       <div class="history">
-        <button class="icon-btn" type="button" :title="`Undo (${UNDO_KEYS})`" aria-label="Undo" :disabled="!canUndo" @click="undo">
+        <button
+          class="icon-btn"
+          type="button"
+          :title="`Undo (${UNDO_KEYS})`"
+          aria-label="Undo"
+          :disabled="!canUndo"
+          @click="undo"
+        >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 14 4 9l5-5" />
             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
           </svg>
         </button>
-        <button class="icon-btn" type="button" :title="`Redo (${REDO_KEYS})`" aria-label="Redo" :disabled="!canRedo" @click="redo">
+        <button
+          class="icon-btn"
+          type="button"
+          :title="`Redo (${REDO_KEYS})`"
+          aria-label="Redo"
+          :disabled="!canRedo"
+          @click="redo"
+        >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m15 14 5-5-5-5" />
             <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
@@ -409,16 +504,32 @@ function promptSettings() {
       <span v-if="actionError || saveError || exportError" class="toolbar-error" role="alert">
         {{ actionError ?? exportError ?? saveError }}
       </span>
-      <span v-else-if="importWarning && importWarning.id === currentId" class="toolbar-error warning" role="status" :title="importWarning.text">
+      <span
+        v-else-if="importWarning && importWarning.id === currentId"
+        class="toolbar-error warning"
+        role="status"
+        :title="importWarning.text"
+      >
         {{ importWarning.text }}
       </span>
       <div class="actions">
         <DownloadMenu :items="downloadItems" :busy-label="downloadMenuLabel" />
-        <button class="btn btn-primary" type="button" :disabled="!doc || !!exporting" @click="downloadExport('pdf')">
-          {{ exporting === 'pdf' ? 'Exporting…' : saved === 'pdf' ? 'Saved' : 'Download PDF' }}
+        <button
+          class="btn btn-primary"
+          type="button"
+          :disabled="!doc || !!exporting"
+          @click="downloadExport('pdf')"
+        >
+          {{ exporting === "pdf" ? "Exporting…" : saved === "pdf" ? "Saved" : "Download PDF" }}
         </button>
       </div>
-      <button class="icon-btn" type="button" title="Data folder settings" aria-label="Settings" @click="promptSettings">
+      <button
+        class="icon-btn"
+        type="button"
+        title="Data folder settings"
+        aria-label="Settings"
+        @click="promptSettings"
+      >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path
@@ -431,15 +542,26 @@ function promptSettings() {
     <main class="workspace">
       <aside ref="sidebar" class="editor">
         <div class="editor-tabs" role="tablist">
-          <button v-for="(label, key) in PANELS" :key="key" role="tab" :aria-selected="panel === key" @click="panel = key">
+          <button
+            v-for="(label, key) in PANELS"
+            :key="key"
+            role="tab"
+            :aria-selected="panel === key"
+            @click="panel = key"
+          >
             {{ label }}
           </button>
         </div>
 
-        <div v-if="!doc || !contact || !supervisors || !currentId" class="editor-empty">{{ saveError ?? 'Loading resume…' }}</div>
+        <div v-if="!doc || !contact || !supervisors || !currentId" class="editor-empty">
+          {{ saveError ?? "Loading resume…" }}
+        </div>
 
         <div v-else-if="panel === 'content'" class="editor-scroll" data-resume-undo>
-          <p class="hint">Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on the page preview to edit it there.</p>
+          <p class="hint">
+            Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on the page preview to edit
+            it there.
+          </p>
           <section class="group">
             <h2 class="group-title">Header</h2>
             <BasicsEditor v-model="doc.basics" />
@@ -477,12 +599,18 @@ function promptSettings() {
         </div>
 
         <div v-else-if="panel === 'contact'" class="editor-scroll">
-          <p class="hint">Your details for filling in applications. Saved as additional/contact.json in the resume's folder; not printed or exported.</p>
+          <p class="hint">
+            Your details for filling in applications. Saved as additional/contact.json in the
+            resume's folder; not printed or exported.
+          </p>
           <ContactEditor v-model="contact" />
         </div>
 
         <div v-else-if="panel === 'supervisors'" class="editor-scroll">
-          <p class="hint">A supervisor for each job. Saved as additional/supervisors.json in the resume's folder; not printed or exported.</p>
+          <p class="hint">
+            A supervisor for each job. Saved as additional/supervisors.json in the resume's folder;
+            not printed or exported.
+          </p>
           <SupervisorsEditor v-model="supervisors" :sections="doc.sections" />
         </div>
 
@@ -516,7 +644,13 @@ function promptSettings() {
     </main>
 
     <PromptDialog v-model="prompt" />
-    <input ref="importInput" type="file" accept=".json,application/json" hidden @change="onImportPicked" />
+    <input
+      ref="importInput"
+      type="file"
+      accept=".json,application/json"
+      hidden
+      @change="onImportPicked"
+    />
   </div>
 </template>
 
@@ -542,7 +676,7 @@ function promptSettings() {
   text-align: center;
 }
 
-.fatal[role='alert'] {
+.fatal[role="alert"] {
   color: var(--error);
 }
 
@@ -651,7 +785,7 @@ function promptSettings() {
   cursor: pointer;
 }
 
-.editor-tabs button[aria-selected='true'] {
+.editor-tabs button[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;

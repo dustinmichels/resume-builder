@@ -1,12 +1,12 @@
 package main
 
 // Exported copies kept beside a resume's documents: resume.json, every cover
-// letter and the same in every saved version get a Markdown, a Word and a PDF
-// file of the same name,
+// letter and the same in every saved version get a Markdown (resume only, a
+// letter is Markdown already), a Word and a PDF file of the same name,
 //
 //	<dataDir>/<resume name>/resume.md, resume.docx, resume.pdf
-//	<dataDir>/<resume name>/cover-letters/<letter name>.md, .docx, .pdf
-//	<dataDir>/<resume name>/versions/<version id>/resume.md, …, cover-letters/<letter name>.md, …
+//	<dataDir>/<resume name>/cover-letters/<letter name>.docx, .pdf
+//	<dataDir>/<resume name>/versions/<version id>/resume.md, …, cover-letters/<letter name>.docx, …
 
 import (
 	"bytes"
@@ -18,9 +18,6 @@ import (
 	"strings"
 	"time"
 )
-
-// exportExts are the files written beside each resume document.
-var exportExts = []string{".md", ".docx", ".pdf"}
 
 type syncFailure struct {
 	File  string `json:"file"`
@@ -72,7 +69,7 @@ func (s *server) exportVersion(ctx context.Context, rdir, vid string, res *syncR
 func (s *server) exportFolder(ctx context.Context, folder, rel string, res *syncResult) {
 	record := func(name string, written []string, err error) {
 		p := filepath.ToSlash(filepath.Join(rel, name))
-		base := strings.TrimSuffix(p, ".json")
+		base := strings.TrimSuffix(p, filepath.Ext(p))
 		for _, ext := range written {
 			res.Written = append(res.Written, base+ext)
 		}
@@ -98,7 +95,7 @@ func (s *server) exportFolder(ctx context.Context, folder, rel string, res *sync
 	rfi, ferr := os.Stat(resumePath)
 	depsErr := errors.Join(rerr, ferr)
 	for _, l := range letters {
-		name := filepath.Join(lettersDir, l.ID+".json")
+		name := filepath.Join(lettersDir, l.ID+".md")
 		if depsErr != nil {
 			record(name, nil, depsErr)
 			continue
@@ -147,7 +144,7 @@ func (s *server) syncResume(ctx context.Context, path string) ([]string, error) 
 	})
 }
 
-// syncLetter updates the exports beside the letter JSON at path; its PDF is
+// syncLetter updates the exports beside the letter file at path; its PDF is
 // also redrawn when older than the resume (modified at resumeModified) or the
 // resume template's letter template.
 func (s *server) syncLetter(ctx context.Context, path string, resumeRaw []byte, resumeModified time.Time) ([]string, error) {
@@ -159,7 +156,11 @@ func (s *server) syncLetter(ctx context.Context, path string, resumeRaw []byte, 
 	if err != nil {
 		return nil, err
 	}
-	data, ld, err := letterData(resumeRaw, raw)
+	l, err := decodeLetterFile(raw)
+	if err != nil {
+		return nil, err
+	}
+	data, ld, err := letterData(resumeRaw, l)
 	if err != nil {
 		return nil, err
 	}
@@ -175,13 +176,13 @@ func (s *server) syncLetter(ctx context.Context, path string, resumeRaw []byte, 
 	if err != nil {
 		return nil, err
 	}
-	return writeExports(strings.TrimSuffix(path, ".json"), markdownLetter(ld), docx, latest(fi.ModTime(), latest(resumeModified, tfi.ModTime())), func() (*rendered, error) {
+	return writeExports(strings.TrimSuffix(path, ".md"), nil, docx, latest(fi.ModTime(), latest(resumeModified, tfi.ModTime())), func() (*rendered, error) {
 		return render(ctx, tpl, map[string][]byte{"data.json": data}, false)
 	})
 }
 
-// writeExports writes base.md, base.docx and base.pdf and returns the
-// extensions it wrote. The Markdown and Word files are rewritten when their
+// writeExports writes base.md (unless md is nil), base.docx and base.pdf and
+// returns the extensions it wrote. The Markdown and Word files are rewritten when their
 // content differs (both are built deterministically); the PDF when it is
 // older than newest.
 func writeExports(base string, md, docx []byte, newest time.Time, renderPDF func() (*rendered, error)) ([]string, error) {
@@ -190,6 +191,9 @@ func writeExports(base string, md, docx []byte, newest time.Time, renderPDF func
 		ext  string
 		body []byte
 	}{{".md", md}, {".docx", docx}} {
+		if f.body == nil {
+			continue
+		}
 		if old, err := os.ReadFile(base + f.ext); err == nil && bytes.Equal(old, f.body) {
 			continue
 		}

@@ -12,8 +12,8 @@ git like any other folder. The folder button in the toolbar opens the current re
       contact.json                            Contact tab
       supervisors.json                        Supervisors tab
     cover-letters/
-      Metro Network Planner.json              a cover letter
-      Metro Network Planner.md, .docx, .pdf   its copies, written by Sync files
+      Metro Network Planner.md                a cover letter, in Markdown
+      Metro Network Planner.docx, .pdf        its copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
         resume.json, additional/, cover-letters/
@@ -26,6 +26,10 @@ git like any other folder. The folder button in the toolbar opens the current re
 
 Each folder holding a `resume.json` is a resume, and its folder name is the name shown in the editor. Renaming a resume
 renames its folder.
+
+You can edit these files in another app (a text editor, or an AI agent) while the resume is open: the editor picks up
+the change within a few seconds. If you also have unsaved edits to that file, it asks which version to keep. Using the
+file's version keeps your edits a step back in Undo; keeping your edits saves the file's version in **Versions** first.
 
 ## Versions
 

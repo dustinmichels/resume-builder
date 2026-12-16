@@ -156,7 +156,8 @@ export type LetterBlock = LetterParagraph | LetterHeading | LetterBullets
 export type LetterBlockKind = LetterBlock['kind']
 
 /**
- * A cover letter, saved as cover-letters/<name>.json in its resume's folder.
+ * A cover letter, saved as cover-letters/<name>.md (YAML front matter, then the
+ * blocks; ids aren't saved) in its resume's folder.
  * The name at the top, accent color, heading font and margin come from the
  * resume; its template's letter template renders it (template/cover-letter.typ
  * for Classic, template/julia-letter.typ for Julia). Paragraphs, bullets and

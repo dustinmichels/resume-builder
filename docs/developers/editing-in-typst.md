@@ -46,13 +46,14 @@ Upload `resume.typ`, then upload `data/resume.json` twice: once as `data.json` a
 
 A letter renders with its resume's template's letter template: `template/cover-letter.typ` for Classic,
 `template/julia-letter.typ` for Julia. Either reads only `data.json`, shaped `{basics, style, letter}`: the resume's
-`basics` and `style` plus one letter from the resume's `cover-letters/` folder. No file on disk has that shape, and the
-name clashes with the resume template's `data.json`, so build it in a scratch folder:
+`basics` and `style` plus one letter from the resume's `cover-letters/` folder (as JSON, which the running app
+serves). No file on disk has that shape, and the name clashes with the resume template's `data.json`, so build it in
+a scratch folder:
 
 ```sh
 mkdir -p /tmp/letter && cp template/cover-letter.typ template/julia-letter.typ /tmp/letter/
-jq -n --slurpfile r ~/resume-builder/Resume/resume.json --slurpfile l "$HOME/resume-builder/Resume/cover-letters/MPO Data Analyst.json" \
-  '{basics: $r[0].basics, style: $r[0].style, letter: $l[0]}' > /tmp/letter/data.json
+curl -s "http://127.0.0.1:8787/api/resumes/Resume/letters/MPO%20Data%20Analyst" |
+  jq --slurpfile r ~/resume-builder/Resume/resume.json '{basics: $r[0].basics, style: $r[0].style, letter: .}' > /tmp/letter/data.json
 typst watch --font-path template/fonts /tmp/letter/cover-letter.typ   # or julia-letter.typ
 ```
 

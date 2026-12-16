@@ -1,6 +1,6 @@
 ---
 name: resume-builder
-description: Create, tailor and check resumes and cover letters stored by the Resume Builder app (dustinmichels/resume-builder) — plain JSON in ~/resume-builder/<Name>/resume.json and cover-letters/*.json, rendered with Typst. Use whenever the user wants to write or tailor a resume or CV for a job posting, draft a cover letter, check what applicant tracking systems read from their resume, export PDF/Word/Markdown, or save a "sent to X" version — even if they don't name the app.
+description: Create, tailor and check resumes and cover letters stored by the Resume Builder app (dustinmichels/resume-builder) — plain files in ~/resume-builder/<Name>/resume.json (JSON) and cover-letters/*.md (Markdown), rendered with Typst. Use whenever the user wants to write or tailor a resume or CV for a job posting, draft a cover letter, check what applicant tracking systems read from their resume, export PDF/Word/Markdown, or save a "sent to X" version — even if they don't name the app.
 ---
 
 # Resume Builder
@@ -19,11 +19,11 @@ Edit the files directly only when the server can't run.
   - The Mac app does **not** listen on a port; it can't serve this API.
 - `pdftotext`/`pdfinfo` (Poppler) power the text-layer and tag checks; without them those checks come back as warnings saying so.
 
-## Don't clobber the editor
+## Editing while the editor is open
 
-The editor autosaves its whole document and does not notice changes on disk. If the user has the same resume or letter
-open in the editor or Mac app, its next autosave overwrites your edits. Before writing, ask the user to close that
-resume (switch to another one) or quit the app, and tell them to reopen it afterwards to see your changes.
+The editor checks the open resume's files every couple of seconds and loads changes made on disk. If the user also has
+unsaved edits to the same file, it asks them which version to keep (keeping theirs saves your version in Versions
+first). Write each file whole, in one go, and tell the user what you changed so they can look before editing further.
 
 ## Layout
 
@@ -34,7 +34,7 @@ resume (switch to another one) or quit the app, and tell them to reopen it after
     resume.md/.docx/.pdf         exports, written by sync
     additional/contact.json      application details, never printed
     additional/supervisors.json
-    cover-letters/<name>.json    plus .md/.docx/.pdf exports
+    cover-letters/<name>.md      Markdown with YAML front matter, plus .docx/.pdf exports
     versions/<YYYYMMDD-HHMMSS Label>/   frozen snapshot: resume.json, additional/, cover-letters/, exports
   .trash/                        deleted resumes
 ```
@@ -58,7 +58,7 @@ resume (switch to another one) or quit the app, and tell them to reopen it after
 5. **Cover letter.** `POST /api/resumes/{id}/letters {"name":"Acme","letter":{…}}` or `{"name":…,"from":"<existing letter>"}`;
    update with `PUT /api/resumes/{id}/letters/{lid}`. Preview with `POST /api/letter/preview` and body
    `{"basics": <resume basics>, "style": <resume style>, "letter": <letter>}`; it should be one page.
-6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `.md/.docx/.pdf` beside every resume and letter
+6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `.md/.docx/.pdf` beside every resume (`.docx/.pdf` beside every letter)
    (response `{written, failed}`). When the user sends an application, `POST /api/resumes/{id}/versions {"label":"Sent to Acme"}`
    freezes the resume, its letters and details, with exports.
 
@@ -153,7 +153,9 @@ and `@` are safe. Names, dates, titles and locations are plain text.
 **Dates**: the date checks expect entries newest first and read ranges like `Mar 2023 – Present`; keep the format the
 resume already uses.
 
-## Cover letter JSON
+## Cover letters
+
+The API sends and takes a letter as JSON:
 
 ```json
 {
@@ -170,6 +172,30 @@ resume already uses.
 }
 ```
 
+On disk, `cover-letters/<name>.md` holds the same letter as Markdown: everything but the blocks in YAML front matter,
+then the blocks — paragraphs separated by blank lines, `## ` subheadings, `- ` bullets (block ids aren't saved):
+
+```markdown
+---
+title: Cover letter
+header:
+  - Portland, OR
+greeting: Dear Hiring Committee,
+closing: Sincerely,
+style:
+  font: Libertinus Serif
+  fontSize: 11
+---
+
+I am writing to apply…
+
+## What I would bring
+
+- Community engagement in four languages
+```
+
+A paragraph line that would read as Markdown structure (`#`, `- `, `1. `, `>`) starts with a `\`.
+
 The name at the top, accent color and margin come from the resume; the letter template matches the resume's template.
 Copying an existing letter (`from`) keeps the user's established header, greeting and style.
 
@@ -184,6 +210,6 @@ Copying an existing letter (`from`) keeps the user's established header, greetin
 
 ## Without the server
 
-Edit `resume.json` / `cover-letters/*.json` directly (pretty-printed JSON, two-space indent), keeping the shapes above
-and the "don't clobber the editor" rule. You can't render or check this way; tell the user to open the resume in the
+Edit `resume.json` (pretty-printed JSON, two-space indent) / `cover-letters/*.md` directly, keeping the shapes above
+and write each file whole. You can't render or check this way; tell the user to open the resume in the
 app to see the result, and use **Sync files** there for exports.

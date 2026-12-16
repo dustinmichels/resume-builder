@@ -407,6 +407,60 @@ func TestSideFiles(t *testing.T) {
 	}
 }
 
+// A save carrying the ETag the editor read is refused once another app has
+// changed the file, so it can't overwrite that change unseen.
+func TestSaveConflict(t *testing.T) {
+	l := newLibrary(t)
+	dir := l.choose(t)
+	send := func(method, target, body, ifMatch string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(body))
+		if ifMatch != "" {
+			req.Header.Set("If-Match", ifMatch)
+		}
+		rec := httptest.NewRecorder()
+		l.h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, target := range []string{"/api/resumes/Resume", "/api/resumes/Resume/contact"} {
+		tag := send("GET", target, "", "").Header().Get("ETag")
+		if tag == "" {
+			t.Fatalf("GET %s: no ETag", target)
+		}
+		body := string(l.call(t, "GET", target, "", 200))
+		saved := send("PUT", target, body, tag)
+		if saved.Code != 204 || saved.Header().Get("ETag") == "" {
+			t.Fatalf("PUT %s with its ETag: %d %q", target, saved.Code, saved.Header().Get("ETag"))
+		}
+		tag = saved.Header().Get("ETag")
+		if got := send("GET", target, "", "").Header().Get("ETag"); got != tag {
+			t.Fatalf("%s: ETag after save %q, GET says %q", target, tag, got)
+		}
+	}
+
+	p := filepath.Join(dir, "Resume", resumeFile)
+	tag := send("GET", "/api/resumes/Resume", "", "").Header().Get("ETag")
+	theirs := bytes.Replace(starterJSON, []byte("{"), []byte(`{"agent": true,`), 1)
+	if err := os.WriteFile(p, theirs, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, 0o644); err != nil { // WriteFile keeps an existing file's mode
+		t.Fatal(err)
+	}
+	if rec := send("PUT", "/api/resumes/Resume", string(starterJSON), tag); rec.Code != http.StatusConflict {
+		t.Fatalf("stale save: status %d, want 409", rec.Code)
+	}
+	if got, _ := os.ReadFile(p); !bytes.Equal(got, theirs) {
+		t.Fatal("a stale save overwrote the other app's change")
+	}
+	// A save without If-Match (the editor chose to keep its edits) still writes, keeping the file's permissions.
+	l.call(t, "PUT", "/api/resumes/Resume", string(starterJSON), 204)
+	if fi, err := os.Stat(p); err != nil {
+		t.Fatal(err)
+	} else if fi.Mode().Perm() != 0o644 {
+		t.Fatalf("after save: mode %v, want 0644", fi.Mode().Perm())
+	}
+}
+
 func TestRejectsBadIDs(t *testing.T) {
 	l := newLibrary(t)
 	dir := l.choose(t)

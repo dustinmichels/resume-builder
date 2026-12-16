@@ -71,6 +71,10 @@ run = "go run -tags desktop ./server"
 description = "Server tests"
 run = "go test ./server/"
 
+[tasks.check]
+description = "Type-check the editor (vue-tsc) and vet the server"
+run = ["go vet ./server/", "cd web && bun install && bunx vue-tsc -b"]
+
 [tasks.fmt]
 description = "Format Go (gofmt) and web (oxfmt) sources"
 run = ["go fmt ./...", "cd web && oxfmt"]

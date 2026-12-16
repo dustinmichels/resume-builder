@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,11 +47,11 @@ func TestCoverLetters(t *testing.T) {
 	}
 	l.call(t, "POST", "/api/resumes/Resume/letters", `{"name":"Bad","letter":{"title":"x"}}`, 400)
 
-	// Each letter gets Markdown, Word and PDF copies; its PDF shows the
+	// Each letter gets Word and PDF copies; its PDF shows the
 	// resume's name, so editing the resume redraws it.
 	want := []string{
-		"cover-letters/Acme 2.docx", "cover-letters/Acme 2.md", "cover-letters/Acme 2.pdf",
-		"cover-letters/Acme.docx", "cover-letters/Acme.md", "cover-letters/Acme.pdf",
+		"cover-letters/Acme 2.docx", "cover-letters/Acme 2.pdf",
+		"cover-letters/Acme.docx", "cover-letters/Acme.pdf",
 		"resume.docx", "resume.md", "resume.pdf",
 	}
 	if got := sync(); !slices.Equal(got, want) {
@@ -67,7 +68,7 @@ func TestCoverLetters(t *testing.T) {
 	// Renaming carries the copies along; a taken name is refused.
 	l.call(t, "PATCH", "/api/resumes/Resume/letters/Acme", `{"name":"Acme 2"}`, 409)
 	l.call(t, "PATCH", "/api/resumes/Resume/letters/Acme", `{"name":"Acme Planner"}`, 200)
-	for _, ext := range []string{".json", ".md", ".docx", ".pdf"} {
+	for _, ext := range []string{".md", ".docx", ".pdf"} {
 		if !exists(filepath.Join(ldir, "Acme Planner"+ext)) || exists(filepath.Join(ldir, "Acme"+ext)) {
 			t.Fatalf("%s not renamed with its letter", ext)
 		}
@@ -83,10 +84,77 @@ func TestCoverLetters(t *testing.T) {
 	if exists(filepath.Join(ldir, "Acme Planner.pdf")) || exists(filepath.Join(ldir, "Acme Planner.md")) || exists(filepath.Join(ldir, "Acme Planner.docx")) {
 		t.Fatal("exports survived deleting their letter")
 	}
-	trashed, _ := filepath.Glob(filepath.Join(dir, trashDir, "Resume – Acme Planner *.json"))
+	trashed, _ := filepath.Glob(filepath.Join(dir, trashDir, "Resume – Acme Planner *.md"))
 	if len(trashed) != 1 {
 		t.Fatalf("trash holds %q", trashed)
 	}
 	l.call(t, "PUT", "/api/resumes/Resume/letters/Acme%20Planner", testLetter, 404)
 	l.call(t, "GET", "/api/resumes/Resume/letters/..%2Fresume", "", 400)
+}
+
+func TestLetterFileRoundTrip(t *testing.T) {
+	in := Letter{
+		Title: "Cover letter", Header: []string{"Somerville, MA", "me@example.com"}, Greeting: "Dear Acme: hi,", Closing: "",
+		Style: &LetterStyle{Font: "Libertinus Serif", FontSize: 10.5},
+		Blocks: []LetterBlock{
+			{Kind: "paragraph", Text: "I would love to work at **Acme**.\n- not a list\n# not a heading"},
+			{Kind: "paragraph", Text: ""},
+			{Kind: "heading", Text: "What I bring"},
+			{Kind: "bullets", Items: []string{"[site](https://x.org)", "two\n- lines", ""}},
+			{Kind: "paragraph", Text: `\# literal, 1. numbered, *italic* start`},
+		},
+	}
+	md, err := encodeLetter(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeLetterFile(md)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, md)
+	}
+	want := in
+	want.Blocks = []LetterBlock{in.Blocks[0], in.Blocks[2], {Kind: "bullets", Items: []string{"[site](https://x.org)", "two\n- lines"}}, in.Blocks[4]}
+	for i := range got.Blocks {
+		got.Blocks[i].ID = ""
+	}
+	gj, _ := json.Marshal(got)
+	wj, _ := json.Marshal(want)
+	if string(gj) != string(wj) {
+		t.Fatalf("round trip:\n%s\ngot  %s\nwant %s", md, gj, wj)
+	}
+}
+
+func TestMigrateLetters(t *testing.T) {
+	dir := t.TempDir()
+	for _, p := range []string{"R/cover-letters/A.json", "R/versions/v1/cover-letters/A.json", trashDir + "/R – A.json"} {
+		p = filepath.Join(dir, p)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(testLetter), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(dir, "R/cover-letters/A.md"), []byte("# old export"), 0o600)
+	if err := migrateLetters(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"R/cover-letters/A.md", "R/versions/v1/cover-letters/A.md"} {
+		l, err := readLetterFile(filepath.Join(dir, p))
+		if err != nil || l.Greeting != "Dear Acme," || len(l.Blocks) != 2 || l.Blocks[1].Items[1] != "Two" {
+			t.Fatalf("%s: %+v %v", p, l, err)
+		}
+		if _, err := os.Stat(strings.TrimSuffix(filepath.Join(dir, p), ".md") + ".json"); err == nil {
+			t.Fatalf("%s: JSON left behind", p)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, trashDir, "R – A.json")); err != nil {
+		t.Fatal("migrated the trash")
+	}
+}
+
+func readLetterFile(p string) (Letter, error) {
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return Letter{}, err
+	}
+	return decodeLetterFile(raw)
 }

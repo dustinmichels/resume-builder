@@ -2,8 +2,12 @@ package main
 
 // Cover letters: any number per resume, kept in its folder.
 //
-//	<dataDir>/<resume name>/cover-letters/<letter name>.json
-//	<dataDir>/<resume name>/cover-letters/<letter name>.md, .pdf   (written by sync)
+//	<dataDir>/<resume name>/cover-letters/<letter name>.md
+//	<dataDir>/<resume name>/cover-letters/<letter name>.docx, .pdf   (written by sync)
+//
+// A letter file is Markdown: YAML front matter holds the title, header lines,
+// greeting, closing and body font; the body holds the blocks, `## ` headings,
+// `- ` bullets and paragraphs. The API still speaks the letter JSON.
 //
 // A letter holds its own words and body font. The name at its top, the accent
 // color, the heading font and the page margin come from its resume, so the
@@ -19,14 +23,19 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const lettersDir = "cover-letters"
 
-// Letter is the cover letter JSON. The frontend owns the full schema (block
-// ids pass through untouched).
+// letterExportExts are the files sync writes beside each letter.
+var letterExportExts = []string{".docx", ".pdf"}
+
+// Letter is the cover letter JSON.
 type Letter struct {
 	Title    string        `json:"title"`
 	Header   []string      `json:"header"` // lines under the name
@@ -37,14 +46,215 @@ type Letter struct {
 }
 
 type LetterBlock struct {
+	ID    string   `json:"id"`   // the editor's; not saved
 	Kind  string   `json:"kind"` // paragraph | heading | bullets
 	Text  string   `json:"text"`
 	Items []string `json:"items"`
 }
 
+// MarshalJSON writes the fields of the block's kind, as the editor's types have them.
+func (b LetterBlock) MarshalJSON() ([]byte, error) {
+	if b.Kind == "bullets" {
+		return json.Marshal(struct {
+			ID    string   `json:"id"`
+			Kind  string   `json:"kind"`
+			Items []string `json:"items"`
+		}{b.ID, b.Kind, b.Items})
+	}
+	return json.Marshal(struct {
+		ID   string `json:"id"`
+		Kind string `json:"kind"`
+		Text string `json:"text"`
+	}{b.ID, b.Kind, b.Text})
+}
+
 type LetterStyle struct {
-	Font     string  `json:"font"`
-	FontSize float64 `json:"fontSize"`
+	Font     string  `json:"font" yaml:"font"`
+	FontSize float64 `json:"fontSize" yaml:"fontSize"`
+}
+
+// letterMeta is a letter file's front matter: everything but the blocks.
+type letterMeta struct {
+	Title    string      `yaml:"title"`
+	Header   []string    `yaml:"header"`
+	Greeting string      `yaml:"greeting"`
+	Closing  string      `yaml:"closing"`
+	Style    LetterStyle `yaml:"style"`
+}
+
+var (
+	// mdEscapable matches a line start Markdown would read as a heading, list,
+	// quote or rule (or a literal backslash), escaped with a backslash in a file.
+	mdEscapable = regexp.MustCompile(`^(#|>|=|\\|[-+*](\s|$)|\d+[.)](\s|$))`)
+	mdHeading   = regexp.MustCompile(`^#{1,6}(?:\s+(.*?))?\s*$`)
+	mdBullet    = regexp.MustCompile(`^[-+*]\s+(.*)$`)
+)
+
+func escapeLines(s, indent string) string {
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		if mdEscapable.MatchString(line) {
+			line = `\` + line
+		}
+		if i > 0 {
+			line = indent + line
+		}
+		lines[i] = line
+	}
+	return strings.Join(lines, "\n")
+}
+
+func unescapeLine(s string) string {
+	if rest, ok := strings.CutPrefix(s, `\`); ok && mdEscapable.MatchString(rest) {
+		return rest
+	}
+	return s
+}
+
+// encodeLetter writes a letter as a Markdown file. Empty blocks, which the
+// templates skip, are left out.
+func encodeLetter(l Letter) ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteString("---\n")
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	header := l.Header
+	if header == nil {
+		header = []string{}
+	}
+	if err := enc.Encode(letterMeta{l.Title, header, l.Greeting, l.Closing, *l.Style}); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	b.WriteString("---\n")
+	for _, blk := range l.Blocks {
+		var s string
+		switch blk.Kind {
+		case "heading":
+			s = "## " + strings.Join(strings.Fields(blk.Text), " ")
+			if strings.TrimSpace(blk.Text) == "" {
+				continue
+			}
+		case "bullets":
+			var items []string
+			for _, it := range blk.Items {
+				if strings.TrimSpace(it) != "" {
+					items = append(items, "- "+escapeLines(it, "  "))
+				}
+			}
+			if items == nil {
+				continue
+			}
+			s = strings.Join(items, "\n")
+		default:
+			if strings.TrimSpace(blk.Text) == "" {
+				continue
+			}
+			s = escapeLines(blk.Text, "")
+		}
+		b.WriteString("\n" + s + "\n")
+	}
+	return b.Bytes(), nil
+}
+
+// decodeLetterFile parses a letter file written by encodeLetter, or by hand.
+func decodeLetterFile(raw []byte) (Letter, error) {
+	s := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	rest, ok := strings.CutPrefix(s, "---\n")
+	if !ok {
+		return Letter{}, errors.New("cover letter needs YAML front matter between --- lines")
+	}
+	front, body, ok := strings.Cut(rest, "\n---\n")
+	if !ok {
+		if front, ok = strings.CutSuffix(rest, "\n---"); !ok {
+			return Letter{}, errors.New("cover letter front matter has no closing ---")
+		}
+	}
+	var m letterMeta
+	if err := yaml.Unmarshal([]byte(front), &m); err != nil {
+		return Letter{}, fmt.Errorf("invalid cover letter front matter: %w", err)
+	}
+	if m.Header == nil {
+		m.Header = []string{}
+	}
+	l := Letter{Title: m.Title, Header: m.Header, Greeting: m.Greeting, Closing: m.Closing, Style: &m.Style, Blocks: []LetterBlock{}}
+	var cur *LetterBlock
+	flush := func() {
+		if cur != nil {
+			l.Blocks = append(l.Blocks, *cur)
+			cur = nil
+		}
+	}
+	for _, line := range strings.Split(body, "\n") {
+		switch {
+		case strings.TrimSpace(line) == "":
+			flush()
+		case mdHeading.MatchString(line):
+			flush()
+			l.Blocks = append(l.Blocks, LetterBlock{Kind: "heading", Text: mdHeading.FindStringSubmatch(line)[1]})
+		case mdBullet.MatchString(line):
+			if cur == nil || cur.Kind != "bullets" {
+				flush()
+				cur = &LetterBlock{Kind: "bullets"}
+			}
+			cur.Items = append(cur.Items, unescapeLine(mdBullet.FindStringSubmatch(line)[1]))
+		case cur != nil && cur.Kind == "bullets" && strings.HasPrefix(line, "  "):
+			cur.Items[len(cur.Items)-1] += "\n" + unescapeLine(strings.TrimLeft(line, " "))
+		default:
+			if cur == nil || cur.Kind != "paragraph" {
+				flush()
+				cur = &LetterBlock{Kind: "paragraph"}
+			} else {
+				cur.Text += "\n"
+			}
+			cur.Text += unescapeLine(line)
+		}
+	}
+	flush()
+	for i := range l.Blocks {
+		l.Blocks[i].ID = fmt.Sprintf("b-%d", i)
+	}
+	return l, nil
+}
+
+// migrateLetters converts the JSON cover letters of the resumes in dir and of
+// their versions, saved before letters were Markdown, replacing the Markdown
+// copy sync wrote beside each. The trash is left alone.
+func migrateLetters(dir string) error {
+	var errs []error
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == trashDir && filepath.Dir(p) == dir {
+			return fs.SkipDir
+		}
+		if !d.Type().IsRegular() || filepath.Ext(p) != ".json" || filepath.Base(filepath.Dir(p)) != lettersDir {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		var l Letter
+		if err == nil {
+			l, err = decodeLetter(raw)
+		}
+		var md []byte
+		if err == nil {
+			md, err = encodeLetter(l)
+		}
+		if err == nil {
+			err = writeFileAtomic(strings.TrimSuffix(p, ".json")+".md", md)
+		}
+		if err == nil {
+			err = os.Remove(p)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("converting %s: %w", p, err))
+		}
+		return nil
+	})
+	return errors.Join(append(errs, err)...)
 }
 
 // LetterDoc is what the letter template reads as data.json: a letter with
@@ -89,7 +299,11 @@ func readLetterDoc(r *http.Request) ([]byte, LetterDoc, error) {
 }
 
 // letterData joins a saved letter with its saved resume into the template's data.json.
-func letterData(resumeRaw, letterRaw []byte) ([]byte, LetterDoc, error) {
+func letterData(resumeRaw []byte, letter Letter) ([]byte, LetterDoc, error) {
+	letterRaw, err := json.Marshal(letter)
+	if err != nil {
+		return nil, LetterDoc{}, err
+	}
 	var resume struct {
 		Basics json.RawMessage `json:"basics"`
 		Style  json.RawMessage `json:"style"`
@@ -129,7 +343,7 @@ func (ld LetterDoc) asDoc() Doc {
 	return doc
 }
 
-// sanitizeLetterName turns a requested letter name into a file name (without .json).
+// sanitizeLetterName turns a requested letter name into a file name (without .md).
 func sanitizeLetterName(s string) string {
 	s = strings.TrimLeft(sanitize(s), ". ")
 	if s == "" {
@@ -148,7 +362,7 @@ func listLetters(rdir string) ([]summary, error) {
 		return nil, err
 	}
 	for _, e := range entries {
-		id, ok := strings.CutSuffix(e.Name(), ".json")
+		id, ok := strings.CutSuffix(e.Name(), ".md")
 		if !ok || !validID(id) || !e.Type().IsRegular() {
 			continue
 		}
@@ -165,7 +379,7 @@ func listLetters(rdir string) ([]summary, error) {
 // letterFile returns the file of letter lid of the resume in rdir, answering
 // 400 for ids that are not a plain file name and 404 for letters that don't exist.
 func letterFile(w http.ResponseWriter, rdir, lid string) (string, bool) {
-	p, err := childPath(filepath.Join(rdir, lettersDir), lid, ".json")
+	p, err := childPath(filepath.Join(rdir, lettersDir), lid, ".md")
 	if err != nil {
 		httpError(w, http.StatusBadRequest, err)
 		return "", false
@@ -212,8 +426,13 @@ func (s *server) createLetter(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, err)
 		return
 	}
+	var md []byte
 	if body.From == "" {
-		if _, err := decodeLetter(body.Letter); err != nil {
+		l, err := decodeLetter(body.Letter)
+		if err == nil {
+			md, err = encodeLetter(l)
+		}
+		if err != nil {
 			httpError(w, http.StatusBadRequest, err)
 			return
 		}
@@ -227,30 +446,24 @@ func (s *server) createLetter(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	raw := []byte(body.Letter)
 	if body.From != "" {
 		src, ok := letterFile(w, rdir, body.From)
 		if !ok {
 			return
 		}
 		var err error
-		if raw, err = os.ReadFile(src); err != nil {
+		if md, err = os.ReadFile(src); err != nil {
 			httpError(w, http.StatusInternalServerError, err)
 			return
 		}
-	}
-	pretty, err := indentJSON(raw)
-	if err != nil {
-		httpError(w, http.StatusBadRequest, err)
-		return
 	}
 	ldir := filepath.Join(rdir, lettersDir)
 	if err := os.MkdirAll(ldir, 0o755); err != nil {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
-	id := uniqueName(ldir, sanitizeLetterName(body.Name), ".json")
-	if err := writeFileAtomic(filepath.Join(ldir, id+".json"), pretty); err != nil {
+	id := uniqueName(ldir, sanitizeLetterName(body.Name), ".md")
+	if err := writeFileAtomic(filepath.Join(ldir, id+".md"), md); err != nil {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -267,9 +480,21 @@ func (s *server) getLetter(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if p, ok := letterFile(w, rdir, r.PathValue("lid")); ok {
-		serveJSONFile(w, p)
+	p, ok := letterFile(w, rdir, r.PathValue("lid"))
+	if !ok {
+		return
 	}
+	raw, err := os.ReadFile(p)
+	var l Letter
+	if err == nil {
+		l, err = decodeLetterFile(raw)
+	}
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, fmt.Errorf("%s: %w", filepath.Base(p), err))
+		return
+	}
+	w.Header().Set("ETag", fileTag(raw))
+	writeJSON(w, l)
 }
 
 // putLetter saves an existing letter; a deleted or renamed one is not recreated.
@@ -279,11 +504,11 @@ func (s *server) putLetter(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, err)
 		return
 	}
-	if _, err := decodeLetter(raw); err != nil {
-		httpError(w, http.StatusBadRequest, err)
-		return
+	l, err := decodeLetter(raw)
+	var md []byte
+	if err == nil {
+		md, err = encodeLetter(l)
 	}
-	pretty, err := indentJSON(raw)
 	if err != nil {
 		httpError(w, http.StatusBadRequest, err)
 		return
@@ -301,11 +526,7 @@ func (s *server) putLetter(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := writeFileAtomic(p, pretty); err != nil {
-		httpError(w, http.StatusInternalServerError, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	writeUnchanged(w, r, p, md)
 }
 
 // renameLetter renames a letter and the exports sync wrote beside it.
@@ -337,7 +558,7 @@ func (s *server) renameLetter(w http.ResponseWriter, r *http.Request) {
 	}
 	newID := sanitizeLetterName(body.Name)
 	if newID != lid {
-		target := filepath.Join(filepath.Dir(p), newID+".json")
+		target := filepath.Join(filepath.Dir(p), newID+".md")
 		// On case-insensitive file systems a change of case finds the
 		// letter itself, which is not a conflict.
 		if tfi, err := os.Lstat(target); err == nil {
@@ -353,8 +574,8 @@ func (s *server) renameLetter(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusInternalServerError, err)
 			return
 		}
-		from, to := strings.TrimSuffix(p, ".json"), strings.TrimSuffix(target, ".json")
-		for _, ext := range exportExts {
+		from, to := strings.TrimSuffix(p, ".md"), strings.TrimSuffix(target, ".md")
+		for _, ext := range letterExportExts {
 			if err := os.Rename(from+ext, to+ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				httpError(w, http.StatusInternalServerError, err)
 				return
@@ -388,16 +609,16 @@ func (s *server) deleteLetter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := fmt.Sprintf("%s – %s %s", id, lid, time.Now().Format(stampLayout))
-	target := filepath.Join(trash, name+".json")
+	target := filepath.Join(trash, name+".md")
 	for n := 2; exists(target); n++ {
-		target = filepath.Join(trash, fmt.Sprintf("%s-%d.json", name, n))
+		target = filepath.Join(trash, fmt.Sprintf("%s-%d.md", name, n))
 	}
 	if err := os.Rename(p, target); err != nil {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
-	base := strings.TrimSuffix(p, ".json")
-	for _, ext := range exportExts {
+	base := strings.TrimSuffix(p, ".md")
+	for _, ext := range letterExportExts {
 		if err := os.Remove(base + ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			httpError(w, http.StatusInternalServerError, err)
 			return

@@ -5,16 +5,19 @@ package main
 //
 //	<dataDir>/<resume name>/resume.json
 //	<dataDir>/<resume name>/additional/contact.json, supervisors.json   (side files, optional)
-//	<dataDir>/<resume name>/cover-letters/<letter name>.json   (see letters.go)
+//	<dataDir>/<resume name>/cover-letters/<letter name>.md   (see letters.go)
 //	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, additional/…, cover-letters/…   (a snapshot of the above)
-//	<dataDir>/<resume name>/[versions/<version id>/][cover-letters/]<name>.md, .docx, .pdf     (exports beside each .json, see sync.go)
+//	<dataDir>/<resume name>/[versions/<version id>/]resume.md, .docx, .pdf     (exports, see sync.go)
+//	<dataDir>/<resume name>/[versions/<version id>/]cover-letters/<name>.docx, .pdf
 //	<dataDir>/.trash/<resume name> <YYYYMMDD-HHMMSS>/
-//	<dataDir>/.trash/<resume name> – <letter name> <YYYYMMDD-HHMMSS>.json
+//	<dataDir>/.trash/<resume name> – <letter name> <YYYYMMDD-HHMMSS>.md
 
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,21 +155,60 @@ func expandDir(p string) (string, error) {
 }
 
 // writeFileAtomic writes to a sibling temp file and renames it into place, so
-// a crash never leaves a half-written file behind.
+// a crash never leaves a half-written file behind. A file already at path
+// keeps its permissions; a new one gets the temp file's (0600).
 func writeFileAtomic(path string, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
+	_, err = tmp.Write(data)
+	if fi, serr := os.Lstat(path); err == nil && serr == nil && fi.Mode().IsRegular() {
+		err = tmp.Chmod(fi.Mode().Perm())
 	}
-	if err := tmp.Close(); err != nil {
+	if err == nil {
+		// On disk before it replaces path, so a crash can't leave path empty.
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// fileTag is the ETag of a file's bytes (nil for a missing file). The editor
+// sends it back with a save (If-Match), so a save can't silently overwrite
+// what another app (an agent, a text editor) wrote since the editor read it.
+func fileTag(b []byte) string {
+	sum := sha256.Sum256(b)
+	return `"` + hex.EncodeToString(sum[:8]) + `"`
+}
+
+// writeUnchanged saves data as path and answers 204 with its new ETag, or
+// 409 if the request's If-Match isn't the file's current ETag. Call it with
+// the data folder locked for writing.
+func writeUnchanged(w http.ResponseWriter, r *http.Request, path string, data []byte) {
+	if tag := r.Header.Get("If-Match"); tag != "" {
+		old, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			httpError(w, http.StatusInternalServerError, err)
+			return
+		}
+		if fileTag(old) != tag {
+			httpError(w, http.StatusConflict, fmt.Errorf("%s was changed in another app", filepath.Base(path)))
+			return
+		}
+	}
+	if err := writeFileAtomic(path, data); err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.Header().Set("ETag", fileTag(data))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // sanitize makes s safe as part of a file name: characters file systems
@@ -290,7 +332,7 @@ func snapshot(folder string) (map[string][]byte, error) {
 		names = append(names, name)
 	}
 	for _, l := range letters {
-		names = append(names, filepath.Join(lettersDir, l.ID+".json"))
+		names = append(names, filepath.Join(lettersDir, l.ID+".md"))
 	}
 	files := make(map[string][]byte, len(names))
 	for _, name := range names {
@@ -495,6 +537,7 @@ func serveJSONFile(w http.ResponseWriter, path string) {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
+	w.Header().Set("ETag", fileTag(b))
 	writeRawJSON(w, http.StatusOK, b)
 }
 
@@ -524,6 +567,10 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.seed(dir); err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if err := migrateLetters(dir); err != nil {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -732,11 +779,7 @@ func (s *server) writeResumeFile(w http.ResponseWriter, r *http.Request, name st
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if err := writeFileAtomic(p, pretty); err != nil {
-		httpError(w, http.StatusInternalServerError, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	writeUnchanged(w, r, p, pretty)
 }
 
 // getSideFile serves side file name of a resume; one never saved reads as {}.
@@ -752,6 +795,7 @@ func (s *server) getSideFile(name string) http.HandlerFunc {
 			return
 		}
 		b, err := os.ReadFile(filepath.Join(rdir, name))
+		w.Header().Set("ETag", fileTag(b))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			b = []byte("{}\n")

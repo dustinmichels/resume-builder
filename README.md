@@ -147,8 +147,8 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
       contact.json                            your contact details (Contact tab)
       supervisors.json                        a supervisor per job (Supervisors tab)
     cover-letters/
-      MPO Data Analyst.json                   a cover letter (Cover letters tab)
-      MPO Data Analyst.md, .docx, .pdf        its Markdown, Word and PDF copies, written by Sync files
+      MPO Data Analyst.md                     a cover letter, in Markdown (Cover letters tab)
+      MPO Data Analyst.docx, .pdf             its Word and PDF copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
         resume.json, additional/, cover-letters/   the resume, its details and letters as they were saved
@@ -158,7 +158,7 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
     resume.json
   .trash/
     Old draft 20261101-090000/                deleted resumes, moved here rather than erased
-    Resume – Acme 20261102-100000.json        deleted cover letters, named after their resume
+    Resume – Acme 20261102-100000.md          deleted cover letters, named after their resume
 ```
 
 Each folder holding a `resume.json` is a resume; its folder name is the name shown in the editor, so renaming one
@@ -169,9 +169,9 @@ saves the current state as a version labelled `Before restoring …`, so a resto
 folder, versions included, into `.trash`; empty that folder by hand when you no longer need them. The folder button in
 the toolbar opens the current resume's folder in Finder (Explorer on Windows, the default file manager elsewhere).
 
-**Sync files** (next to the save status in the toolbar) writes a Markdown, a Word and a PDF copy beside `resume.json`
-and each cover letter, and the same inside each version, named after the JSON file. It saves pending edits first and skips copies already up
-to date: a Markdown or Word file is rewritten when its content changes, a PDF when it is older than its JSON or the
+**Sync files** (next to the save status in the toolbar) writes a Markdown, a Word and a PDF copy beside `resume.json`,
+a Word and a PDF copy beside each cover letter, and the same inside each version, named after the saved file. It saves pending edits first and skips copies already up
+to date: a Markdown or Word file is rewritten when its content changes, a PDF when it is older than its saved file or the
 template (for a letter, also the `resume.json` beside its folder, whose name and style it shows). A file that fails to render is reported
 and the rest still sync. Deleting a version or letter deletes its copies. The button reads **Files synced** until the
 resume next changes.
@@ -187,7 +187,8 @@ also records the entry's title and organization (`job`), so one whose entry you 
 ## Cover letters
 
 The **Cover letters** tab holds any number of letters for the open resume, each saved as
-`cover-letters/<name>.json` in its folder; name them after the job. While that tab shows a letter, the preview,
+`cover-letters/<name>.md` in its folder (Markdown, with the title, header, greeting, closing and font in YAML front
+matter); name them after the job. Letters saved as JSON by older versions are converted when the app starts. While that tab shows a letter, the preview,
 checks, downloads and undo follow the letter; every other tab shows the resume.
 
 A letter renders with its resume's template's letter template, so the two always match. The name, accent color, heading

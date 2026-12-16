@@ -1,5 +1,5 @@
-import { shallowRef } from 'vue'
-import { newContactInfo, newSupervisor } from './factory'
+import { shallowRef } from "vue";
+import { newContactInfo, newSupervisor } from "./factory";
 import type {
   Check,
   ContactInfo,
@@ -13,183 +13,237 @@ import type {
   SyncResult,
   TemplateInfo,
   Version,
-} from './types'
+} from "./types";
 
 /** Formats the server renders; each is also the file extension. */
-export type ExportFormat = 'pdf' | 'docx' | 'md'
+export type ExportFormat = "pdf" | "docx" | "md";
 
 /** What a rendering call gets: a ResumeDoc, or a LetterDoc (letter + its resume's basics and style). */
-export type DocKind = 'resume' | 'letter'
-const renderPath = (kind: DocKind, what: string) => (kind === 'letter' ? `/api/letter/${what}` : `/api/${what}`)
+export type DocKind = "resume" | "letter";
+const renderPath = (kind: DocKind, what: string) =>
+  kind === "letter" ? `/api/letter/${what}` : `/api/${what}`;
 
 /** Checks the server runs apart from the preview. */
-export type CheckKind = 'a11y' | 'links'
+export type CheckKind = "a11y" | "links";
+
+/** A document as its file held it, with the file's version (ETag) to save against. */
+export interface Loaded<T> {
+  value: T;
+  etag: string | null;
+}
+
+/** A save refused because another app changed the file since it was read. */
+export class ConflictError extends Error {}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(path, init)
+  const res = await fetch(path, init);
   if (!res.ok) {
-    let message = `${res.status} ${res.statusText}`
+    let message = `${res.status} ${res.statusText}`;
     try {
-      message = (await res.json()).error ?? message
+      message = (await res.json()).error ?? message;
     } catch {
       // non-JSON error body; keep the status line
     }
-    throw new Error(message)
+    throw res.status === 409 ? new ConflictError(message) : new Error(message);
   }
-  return res
+  return res;
+}
+
+async function load<T>(path: string): Promise<Loaded<T>> {
+  const res = await request(path);
+  return { value: await res.json(), etag: res.headers.get("ETag") };
+}
+
+/** Saves json as the file at path unless it changed since version etag; returns its new version. */
+async function store(path: string, json: string, etag: string | null): Promise<string | null> {
+  const init = send("PUT", json);
+  if (etag) init.headers = { ...init.headers, "If-Match": etag };
+  return (await request(path, init)).headers.get("ETag");
 }
 
 async function fetchJSON(path: string, init?: RequestInit) {
-  return (await request(path, init)).json()
+  return (await request(path, init)).json();
 }
 
 const send = (method: string, body: string, signal?: AbortSignal): RequestInit => ({
   method,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { "Content-Type": "application/json" },
   body,
   signal,
-})
+});
 
-const resumePath = (id: string) => `/api/resumes/${encodeURIComponent(id)}`
-const versionPath = (id: string, version: string) => `${resumePath(id)}/versions/${encodeURIComponent(version)}`
-const letterPath = (id: string, letter: string) => `${resumePath(id)}/letters/${encodeURIComponent(letter)}`
+const resumePath = (id: string) => `/api/resumes/${encodeURIComponent(id)}`;
+const versionPath = (id: string, version: string) =>
+  `${resumePath(id)}/versions/${encodeURIComponent(version)}`;
+const letterPath = (id: string, letter: string) =>
+  `${resumePath(id)}/letters/${encodeURIComponent(letter)}`;
 
 export const api = {
   async getSettings(): Promise<Settings> {
-    return fetchJSON('/api/settings')
+    return fetchJSON("/api/settings");
   },
   /** Creates the folder if needed and seeds it with a resume when it has none. */
   async setDataDir(dataDir: string): Promise<Settings> {
-    return fetchJSON('/api/settings', send('PUT', JSON.stringify({ dataDir })))
+    return fetchJSON("/api/settings", send("PUT", JSON.stringify({ dataDir })));
   },
   /** Asks for a folder in a native dialog (app only); '' if cancelled. */
   async chooseFolder(): Promise<string> {
-    return (await fetchJSON('/api/choose-folder', { method: 'POST' })).path
+    return (await fetchJSON("/api/choose-folder", { method: "POST" })).path;
   },
   /** Opens a web, mail or phone link in its default app (app only). */
   async openLink(url: string): Promise<void> {
-    await request('/api/open', send('POST', JSON.stringify({ url })))
+    await request("/api/open", send("POST", JSON.stringify({ url })));
   },
 
   /** Classic first. */
   async getTemplates(): Promise<TemplateInfo[]> {
-    return fetchJSON('/api/templates')
+    return fetchJSON("/api/templates");
   },
 
   /** Most recently modified first. */
   async listResumes(): Promise<DocSummary[]> {
-    return fetchJSON('/api/resumes')
+    return fetchJSON("/api/resumes");
   },
   /**
    * Creates a resume: blank, a copy of `from`, or a copy of one of its
    * versions. The server makes the name unique; the returned id is final.
    */
   async createResume(name: string, from?: { resume: string; version?: string }): Promise<string> {
-    const body = { name, from: from?.resume, version: from?.version }
-    return (await fetchJSON('/api/resumes', send('POST', JSON.stringify(body)))).id
+    const body = { name, from: from?.resume, version: from?.version };
+    return (await fetchJSON("/api/resumes", send("POST", JSON.stringify(body)))).id;
   },
   /** Creates a resume from an imported document; style settings it lacks are the starter's. */
-  async importResume(name: string, doc: unknown): Promise<{ id: string; unknownTemplate?: string }> {
-    return fetchJSON('/api/resumes', send('POST', JSON.stringify({ name, doc })))
+  async importResume(
+    name: string,
+    doc: unknown,
+  ): Promise<{ id: string; unknownTemplate?: string }> {
+    return fetchJSON("/api/resumes", send("POST", JSON.stringify({ name, doc })));
   },
-  async getResume(id: string): Promise<ResumeDoc> {
-    return fetchJSON(resumePath(id))
+  async getResume(id: string): Promise<Loaded<ResumeDoc>> {
+    return load(resumePath(id));
   },
-  async saveResume(id: string, json: string): Promise<void> {
-    await request(resumePath(id), send('PUT', json))
+  async saveResume(id: string, json: string, etag: string | null): Promise<string | null> {
+    return store(resumePath(id), json, etag);
   },
   /** Returns the new id. */
   async renameResume(id: string, name: string): Promise<string> {
-    return (await fetchJSON(resumePath(id), send('PATCH', JSON.stringify({ name })))).id
+    return (await fetchJSON(resumePath(id), send("PATCH", JSON.stringify({ name })))).id;
   },
   /** Moves the resume folder into the data folder's .trash. */
   async deleteResume(id: string): Promise<void> {
-    await request(resumePath(id), { method: 'DELETE' })
+    await request(resumePath(id), { method: "DELETE" });
   },
 
   /** Files the resume never saved read as defaults. */
-  async getContact(id: string): Promise<ContactInfo> {
-    return { ...newContactInfo(), ...(await fetchJSON(`${resumePath(id)}/contact`)) }
+  async getContact(id: string): Promise<Loaded<ContactInfo>> {
+    const { value, etag } = await load<Partial<ContactInfo>>(`${resumePath(id)}/contact`);
+    return { value: { ...newContactInfo(), ...value }, etag };
   },
-  async saveContact(id: string, json: string): Promise<void> {
-    await request(`${resumePath(id)}/contact`, send('PUT', json))
+  async saveContact(id: string, json: string, etag: string | null): Promise<string | null> {
+    return store(`${resumePath(id)}/contact`, json, etag);
   },
-  async getSupervisors(id: string): Promise<SupervisorsDoc> {
-    const { supervisors = [], ...rest }: Partial<SupervisorsDoc> = await fetchJSON(`${resumePath(id)}/supervisors`)
-    return { ...rest, supervisors: supervisors.map((s) => ({ ...newSupervisor(s.entryId, s.job), ...s })) }
+  async getSupervisors(id: string): Promise<Loaded<SupervisorsDoc>> {
+    const { value, etag } = await load<Partial<SupervisorsDoc>>(`${resumePath(id)}/supervisors`);
+    const { supervisors = [], ...rest } = value;
+    return {
+      value: {
+        ...rest,
+        supervisors: supervisors.map((s) => ({ ...newSupervisor(s.entryId, s.job), ...s })),
+      },
+      etag,
+    };
   },
-  async saveSupervisors(id: string, json: string): Promise<void> {
-    await request(`${resumePath(id)}/supervisors`, send('PUT', json))
+  async saveSupervisors(id: string, json: string, etag: string | null): Promise<string | null> {
+    return store(`${resumePath(id)}/supervisors`, json, etag);
   },
 
   /** Newest first. */
   async listVersions(id: string): Promise<Version[]> {
-    return fetchJSON(`${resumePath(id)}/versions`)
+    return fetchJSON(`${resumePath(id)}/versions`);
   },
   /** Snapshots the resume, its side files and cover letters as last saved, with their copies; save pending edits first. */
   async saveVersion(id: string, label: string): Promise<SavedVersion> {
-    return fetchJSON(`${resumePath(id)}/versions`, send('POST', JSON.stringify({ label })))
+    return fetchJSON(`${resumePath(id)}/versions`, send("POST", JSON.stringify({ label })));
   },
   /** Snapshots the current resume, then replaces it with the version. Returns the restored document. */
   async restoreVersion(id: string, version: string): Promise<ResumeDoc> {
-    return fetchJSON(`${versionPath(id, version)}/restore`, { method: 'POST' })
+    return fetchJSON(`${versionPath(id, version)}/restore`, { method: "POST" });
   },
   async deleteVersion(id: string, version: string): Promise<void> {
-    await request(versionPath(id, version), { method: 'DELETE' })
+    await request(versionPath(id, version), { method: "DELETE" });
   },
   /** Writes a Markdown, Word and PDF copy beside resume.json, each saved version and each cover letter, skipping up-to-date ones. */
   async syncFiles(id: string): Promise<SyncResult> {
-    return fetchJSON(`${resumePath(id)}/sync`, { method: 'POST' })
+    return fetchJSON(`${resumePath(id)}/sync`, { method: "POST" });
   },
   /** Opens the resume's folder in Finder (or the system file manager). */
   async revealResume(id: string): Promise<void> {
-    await request(`${resumePath(id)}/reveal`, { method: 'POST' })
+    await request(`${resumePath(id)}/reveal`, { method: "POST" });
   },
 
   /** The resume's cover letters, most recently modified first. */
   async listLetters(id: string): Promise<DocSummary[]> {
-    return fetchJSON(`${resumePath(id)}/letters`)
+    return fetchJSON(`${resumePath(id)}/letters`);
   },
   /** Saves a new letter, or a copy of letter `from`. The server makes the name unique; the returned id is final. */
-  async createLetter(id: string, name: string, source: { letter: CoverLetter } | { from: string }): Promise<string> {
-    return (await fetchJSON(`${resumePath(id)}/letters`, send('POST', JSON.stringify({ name, ...source })))).id
+  async createLetter(
+    id: string,
+    name: string,
+    source: { letter: CoverLetter } | { from: string },
+  ): Promise<string> {
+    return (
+      await fetchJSON(
+        `${resumePath(id)}/letters`,
+        send("POST", JSON.stringify({ name, ...source })),
+      )
+    ).id;
   },
-  async getLetter(id: string, letter: string): Promise<CoverLetter> {
-    return fetchJSON(letterPath(id, letter))
+  async getLetter(id: string, letter: string): Promise<Loaded<CoverLetter>> {
+    return load(letterPath(id, letter));
   },
-  async saveLetter(id: string, letter: string, json: string): Promise<void> {
-    await request(letterPath(id, letter), send('PUT', json))
+  async saveLetter(
+    id: string,
+    letter: string,
+    json: string,
+    etag: string | null,
+  ): Promise<string | null> {
+    return store(letterPath(id, letter), json, etag);
   },
   /** Returns the new id. */
   async renameLetter(id: string, letter: string, name: string): Promise<string> {
-    return (await fetchJSON(letterPath(id, letter), send('PATCH', JSON.stringify({ name })))).id
+    return (await fetchJSON(letterPath(id, letter), send("PATCH", JSON.stringify({ name })))).id;
   },
   /** Moves the letter into the data folder's .trash. */
   async deleteLetter(id: string, letter: string): Promise<void> {
-    await request(letterPath(id, letter), { method: 'DELETE' })
+    await request(letterPath(id, letter), { method: "DELETE" });
   },
 
   async preview(kind: DocKind, json: string, signal: AbortSignal): Promise<Preview> {
-    return fetchJSON(renderPath(kind, 'preview'), send('POST', json, signal))
+    return fetchJSON(renderPath(kind, "preview"), send("POST", json, signal));
   },
   /** The resume's first page as SVG, for the Style tab's template gallery. */
   async thumbnail(json: string, signal: AbortSignal): Promise<string> {
-    return (await request('/api/thumbnail', send('POST', json, signal))).text()
+    return (await request("/api/thumbnail", send("POST", json, signal))).text();
   },
   /**
    * Checks too slow for the preview: the PDF's tags (`a11y`), or the document's
    * web links (`links`, whose answers the server remembers for a few minutes).
    */
-  async checks(kind: DocKind, what: CheckKind, json: string, signal: AbortSignal): Promise<Check[]> {
-    return fetchJSON(renderPath(kind, what), send('POST', json, signal))
+  async checks(
+    kind: DocKind,
+    what: CheckKind,
+    json: string,
+    signal: AbortSignal,
+  ): Promise<Check[]> {
+    return fetchJSON(renderPath(kind, what), send("POST", json, signal));
   },
   async exportAs(kind: DocKind, format: ExportFormat, json: string): Promise<Blob> {
-    return (await request(renderPath(kind, format), send('POST', json))).blob()
+    return (await request(renderPath(kind, format), send("POST", json))).blob();
   },
-}
+};
 
 /** Set from GET /api/settings when the editor runs in the desktop app's web view rather than a browser. */
-export const inApp = shallowRef(false)
+export const inApp = shallowRef(false);
 
 /**
  * Saves data as filename: a browser download, or in the app (whose web view
@@ -197,13 +251,20 @@ export const inApp = shallowRef(false)
  */
 export async function download(data: Blob, filename: string): Promise<boolean> {
   if (inApp.value) {
-    return (await fetchJSON(`/api/save?name=${encodeURIComponent(filename)}`, { method: 'POST', body: data })).path !== ''
+    return (
+      (
+        await fetchJSON(`/api/save?name=${encodeURIComponent(filename)}`, {
+          method: "POST",
+          body: data,
+        })
+      ).path !== ""
+    );
   }
-  const url = URL.createObjectURL(data)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-  return true
+  const url = URL.createObjectURL(data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  return true;
 }

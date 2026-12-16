@@ -68,7 +68,30 @@ Column lines carry `icons`, parallel to `lines` (`null` for none); entries carry
 
 ## Cover letters
 
-`cover-letters/<name>.json`:
+`cover-letters/<name>.md` is Markdown: YAML front matter holds everything but the blocks, then the body holds the
+blocks — paragraphs separated by blank lines, `## ` subheadings and `- ` bullets. A paragraph line that would read as
+Markdown structure (`#`, `- `, `1. `, `>`) starts with a `\`. Empty blocks are not saved.
+
+```markdown
+---
+title: Cover letter
+header:
+  - Portland, OR
+greeting: Dear Hiring Committee,
+closing: Sincerely,
+style:
+  font: Libertinus Serif
+  fontSize: 11
+---
+
+I am writing to apply…
+
+## What I would bring
+
+- Community engagement in four languages
+```
+
+The API (`GET`/`PUT /api/resumes/{id}/letters/{lid}`) sends and takes the same letter as JSON, with block ids:
 
 ```json
 {
