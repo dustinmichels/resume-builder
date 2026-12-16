@@ -23,8 +23,13 @@ const PRESETS: Preset[] = [
   },
   {
     name: 'Classic Bike',
-    description: 'Classic with a faint line-drawn bike in the top-right corner.',
+    description: 'Classic with a faint vintage road bike behind the top-right corner.',
     style: { template: 'classic-bike', accent: '#7a1a4a', font: 'Helvetica Neue', fontSize: 9.5, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+  },
+  {
+    name: 'Classic Source Bike',
+    description: 'Classic Source with a faint vintage road bike behind the top-right corner.',
+    style: { template: 'classic-bike', accent: '#7a1a4a', font: 'Source Sans 3', fontSize: 10, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
   },
   {
     name: 'Julia',

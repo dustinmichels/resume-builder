@@ -17,29 +17,59 @@
 #let base = st.fontSize * 1pt
 
 // The Classic Bike template (style.template "classic-bike") is this layout
-// with a line-drawn road bike on the first page, in the top margin above the
-// right edge of the content, so it never sits behind text.
-#let bike = {
-  let c = accent.lighten(70%).to-hex()
+// with a faint line-drawn vintage road bike in the page background, top right
+// of the first page, as tall as the header plus most of the top margin. As
+// background it stays out of the PDF text layer and may sit behind text.
+#let classic-bike = st.at("template", default: "") == "classic-bike"
+#let bike-lift = 0.75 * st.margin * 1in
+#let bike-height = state("bike-height", none)
+#let bike-ratio = 1720 / 1060 // viewBox width / height
+#let bike(height) = {
+  let c = accent.lighten(85%).to-hex()
+  // Drawn in millimetres of a real bike, bottom bracket at the origin, y up.
+  let spokes = for cx in (-414, 583) {
+    for a in range(0, 180, step: 10) {
+      let (x, y) = (310 * calc.cos(a * 1deg), 310 * calc.sin(a * 1deg))
+      "M" + str(cx + x) + " " + str(70 + y) + " L" + str(cx - x) + " " + str(70 - y) + " "
+    }
+  }
   image(bytes(
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 122' fill='none' stroke='" + c + "' stroke-linecap='round' stroke-linejoin='round'>"
-      // tires and hubs
-      + "<g stroke-width='4'><circle cx='44' cy='84' r='34'/><circle cx='158' cy='84' r='34'/></g>"
-      + "<g stroke-width='1.2'><circle cx='44' cy='84' r='29'/><circle cx='158' cy='84' r='29'/>"
-      + "<path d='M44 55 V113 M15 84 H73 M23.5 63.5 L64.5 104.5 M23.5 104.5 L64.5 63.5 M158 55 V113 M129 84 H187 M137.5 63.5 L178.5 104.5 M137.5 104.5 L178.5 63.5'/></g>"
-      + "<g fill='" + c + "' stroke='none'><circle cx='44' cy='84' r='3.5'/><circle cx='158' cy='84' r='3.5'/></g>"
-      // frame, fork, seatpost and saddle, stem and drop bar
-      + "<path stroke-width='4' d='M44 84 L92 86 L79 38 L140 42 L92 86 M44 84 L78 44 M140 42 L144 54 Q150 68 158 84 M79 38 L76 26 M64 25 Q76 22 90 25 M140 42 L143 33 L153 32 Q166 32 164 44 Q162 52 154 51'/>"
-      // chainring, crank and pedal
-      + "<circle cx='92' cy='86' r='9' stroke-width='2.5'/>"
-      + "<path stroke-width='3.5' d='M92 86 L100 101 M94 101 H106'/></svg>",
-  ), height: 0.75 * st.margin * 1in)
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-770 -760 1720 1060' fill='none' stroke='" + c + "' stroke-linecap='round' stroke-linejoin='round'><g transform='scale(1,-1)'>"
+      // tires, rims, spokes, hubs
+      + "<g stroke-width='26'><circle cx='-414' cy='70' r='327'/><circle cx='583' cy='70' r='327'/></g>"
+      + "<g stroke-width='7'><circle cx='-414' cy='70' r='298'/><circle cx='583' cy='70' r='298'/></g>"
+      + "<path stroke-width='2.5' d='" + spokes + "'/>"
+      + "<g stroke='none' fill='" + c + "'><circle cx='-414' cy='70' r='24'/><circle cx='583' cy='70' r='24'/></g>"
+      // chain, chainring, cog
+      + "<path stroke-width='6' d='M-31 -95 L-426 32 M2 100 L-413 110'/>"
+      + "<circle cx='0' cy='0' r='100' stroke-width='12'/><circle cx='-414' cy='70' r='40' stroke-width='10'/>"
+      // level top tube frame, head tube, raked fork
+      + "<path stroke-width='22' d='M0 0 L-414 70 L-157 508 M0 0 L-168 552 M-160 522 L401 522 M0 0 L433 414'/>"
+      + "<path stroke-width='30' d='M393 560 L444 390'/>"
+      + "<path stroke-width='20' d='M440 400 L497 205 Q515 135 583 70'/>"
+      // seatpost, leather saddle with springs
+      + "<path stroke-width='16' d='M-166 545 L-205 690'/>"
+      + "<path stroke='none' fill='" + c + "' d='M-55 700 Q-120 716 -300 722 Q-345 720 -338 690 Q-330 672 -290 676 Q-200 686 -55 690 Z'/>"
+      + "<path stroke-width='8' d='M-280 678 Q-270 655 -240 660 M-205 690 L-130 688'/>"
+      // quill stem, drop bar, brake lever
+      + "<path stroke-width='18' d='M393 560 L374 622 L470 630'/>"
+      + "<path stroke-width='20' d='M470 630 C550 634 590 615 595 565 C600 505 575 470 520 470'/>"
+      + "<path stroke-width='12' d='M588 600 Q612 545 590 492'/>"
+      // cranks, pedals, toe clip
+      + "<path stroke-width='20' d='M0 0 L150 -86 M0 0 L-150 86'/>"
+      + "<path stroke-width='16' d='M115 -86 L185 -86 M-185 86 L-115 86'/>"
+      + "<path stroke-width='8' d='M185 -86 Q225 -80 215 -50 Q205 -30 175 -40'/>"
+      + "</g></svg>",
+  ), height: height)
 }
 #set page(
   paper: "us-letter",
   margin: st.margin * 1in,
-  background: if st.at("template", default: "") == "classic-bike" {
-    context if here().page() == 1 { place(top + right, dx: -st.margin * 1in, dy: 0.15 * st.margin * 1in, bike) }
+  background: if classic-bike {
+    context if here().page() == 1 {
+      let h = bike-height.final()
+      if h != none { place(top + right, dx: -st.margin * 1in, dy: st.margin * 1in - bike-lift, bike(h)) }
+    }
   },
 )
 #set text(
@@ -208,7 +238,7 @@
 })
 
 // ── Header ──────────────────────────────────────────────────────────────────
-#align(center, {
+#let header = align(center, {
   block(below: 0.7em, text(size: 2.25 * base, weight: "bold", fill: accent, field("basics.name", upper(basics.name))))
   if basics.headline.len() > 0 {
     block(below: 0.65em, text(size: 1.3 * base, fill: muted, basics.headline.enumerate().map(((i, h)) => field("basics.headline." + str(i), h)).join(" // ")))
@@ -220,6 +250,8 @@
     .map(((i, c)) => field("basics.contacts." + str(i), if c.url != "" { link(c.url, c.text) } else { c.text }))
     .join(sep))
 })
+#if classic-bike { context bike-height.update(measure(width: page.width - 2 * st.margin * 1in, header).height + bike-lift) }
+#header
 
 // ── Section kinds ───────────────────────────────────────────────────────────
 // `at` is the section's path in data.json, for the field map.

@@ -125,22 +125,22 @@ onReveal((path) => {
 
 <style scoped>
 .group + .group {
-  margin-top: 26px;
+  margin-top: 18px;
 }
 
 .group-title {
-  margin: 0 0 10px;
-  font-size: 13px;
+  margin: 0 0 6px;
+  font-size: 15px;
   font-weight: 650;
   color: var(--muted);
 }
 
 .group > .field + .field {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .hint {
-  margin: -4px 0 10px;
+  margin: -2px 0 6px;
   color: var(--muted);
   font-size: 12px;
 }

@@ -24,13 +24,16 @@
 
 #set page(paper: "us-letter", margin: (x: st.margin * 1in, top: st.margin * 1in, bottom: st.margin * 0.5in))
 #set text(font: letter.style.font, size: base, fill: ink, hyphenate: false)
-// Word spaces at least 0.25em, as in resume.typ (pdftotext runs words
-// together at a narrower space).
-#show: body => context {
-  let space = measure[a b].width - measure[ab].width
-  set text(spacing: calc.max(1, 0.25 * base / space) * 100%)
+// Word spaces at least 0.25em in the current font, as in resume.typ
+// (pdftotext runs words together at a narrower space). The name and headings
+// use another font, so they apply it again.
+#let spaced(body) = context {
+  let space = measure(text(spacing: 100%)[a b]).width - measure[ab].width
+  set text(spacing: calc.max(1, 0.25 * text.size / space) * 100%)
   body
 }
+#let sans-text(..args, body) = text(font: sans, ..args, spaced(body))
+#show: spaced
 #set par(leading: 0.65em, spacing: 0.65em)
 #show link: set text(fill: accent)
 
@@ -89,11 +92,11 @@
 #show heading.where(level: 1): it => block(above: 2.4em, below: 1.2em, sticky: true, {
   let s = 0.85 * base
   box(width: 0pt, place(bottom + left, dx: -s - 1.05 * base, rect(width: s, height: s, fill: accent)))
-  text(font: sans, size: 1.2 * base, weight: "bold", fill: accent, upper(it.body))
+  sans-text(size: 1.2 * base, weight: "bold", fill: accent, upper(it.body))
 })
 // Subheadings within the letter.
 #show heading.where(level: 2): it => block(above: 2em, below: 1.2em, sticky: true,
-  text(font: sans, size: 1.05 * base, weight: "bold", fill: muted, upper(it.body)))
+  sans-text(size: 1.05 * base, weight: "bold", fill: muted, upper(it.body)))
 
 #set list(
   marker: box(baseline: -0.1em, circle(radius: 0.19em, fill: muted)),
@@ -106,10 +109,10 @@
 #align(right, {
   set par(spacing: 0.65em)
   if basics.name != "" {
-    par(text(font: sans, size: 1.75 * base, weight: "bold", fill: accent, upper(basics.name)))
+    par(sans-text(size: 1.75 * base, weight: "bold", fill: accent, upper(basics.name)))
   }
   for (i, h) in letter.header.enumerate().filter(((i, h)) => h != "") {
-    par(text(font: sans, size: 0.95 * base, fill: muted, field("letter.header." + str(i), rich(h))))
+    par(sans-text(size: 0.95 * base, fill: muted, field("letter.header." + str(i), rich(h))))
   }
 })
 
