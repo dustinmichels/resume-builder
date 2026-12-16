@@ -13,4 +13,6 @@
   autosave. With unsaved edits to the same file, the editor asks which version to keep.
 - Saves are flushed to disk before they replace the file, so a crash or power loss can't leave an empty `resume.json`,
   and a file keeps its permissions when saved.
+- **The resume menu has a search box**: type to filter resumes; Enter opens the first match, or creates a resume
+  with the typed name when none matches.
 - `mise run install:testing` installs a checkout as "Resume Testing.app", which runs beside the installed app.

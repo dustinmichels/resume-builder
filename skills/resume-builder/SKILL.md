@@ -141,7 +141,8 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
   heading over columns, `sections` = side-by-side sections; optional `width` 0–1).
 - `hidden: true` on a section, entry, label or column keeps it in the file but off the page and out of exports.
 - New ids: any string unique within the document; follow the existing pattern (`e-…`, `s-…`).
-- `style.template`: `""` is Classic; `"julia"` is the other bundled one. Template-specific fields (`icons`, `legend`,
+- `style.template`: `""` is Classic, `"classic-bike"` is Classic with a bike in the page background, `"julia"` is
+  Julia (`GET /api/templates` lists them). Template-specific fields (`icons`, `legend`,
   `compact`, `brackets`) only matter in templates whose `features` (from `/api/templates`) list them — leave them
   alone unless asked.
 - The full schema, with every optional field, is `web/src/types.ts` in the app's repository.

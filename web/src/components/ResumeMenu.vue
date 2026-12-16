@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useMenu } from '../composables/useMenu'
 import { formatRelative } from '../format'
 import type { DocSummary } from '../types'
 
-defineProps<{
+const props = defineProps<{
   resumes: DocSummary[]
   current: string | null
 }>()
@@ -13,7 +13,8 @@ const emit = defineEmits<{
   /** The menu opened; refresh the list. */
   open: []
   select: [id: string]
-  create: []
+  /** With a name: create it now. Without: ask for one. */
+  create: [name?: string]
   import: []
   duplicate: []
   rename: []
@@ -22,10 +23,30 @@ const emit = defineEmits<{
 
 const root = useTemplateRef<HTMLElement>('root')
 const open = useMenu(root)
+const filterInput = useTemplateRef<HTMLInputElement>('filter')
+const query = shallowRef('')
 
-watch(open, (isOpen) => {
-  if (isOpen) emit('open')
+const name = computed(() => query.value.trim())
+const matches = computed(() => {
+  const q = name.value.toLowerCase()
+  return q ? props.resumes.filter((r) => r.id.toLowerCase().includes(q)) : props.resumes
 })
+const canCreate = computed(() => name.value !== '' && !props.resumes.some((r) => r.id.toLowerCase() === name.value.toLowerCase()))
+
+watch(open, async (isOpen) => {
+  if (!isOpen) return
+  query.value = ''
+  emit('open')
+  await nextTick()
+  filterInput.value?.focus()
+})
+
+/** Enter opens the first match, else creates a resume with the typed name. */
+function onEnter() {
+  const first = matches.value[0]
+  if (first) choose(() => emit('select', first.id))
+  else if (canCreate.value) choose(() => emit('create', name.value))
+}
 
 function choose(action: () => void) {
   open.value = false
@@ -41,9 +62,20 @@ function choose(action: () => void) {
     </button>
 
     <div v-if="open" class="menu" role="menu">
+      <input
+        ref="filter"
+        v-model="query"
+        class="filter"
+        type="text"
+        placeholder="Find or create a resume…"
+        aria-label="Find or create a resume"
+        spellcheck="false"
+        autocomplete="off"
+        @keydown.enter.prevent="onEnter"
+      />
       <div class="list">
         <button
-          v-for="r in resumes"
+          v-for="r in matches"
           :key="r.id"
           class="item resume"
           type="button"
@@ -54,6 +86,10 @@ function choose(action: () => void) {
           <span class="check" aria-hidden="true">{{ r.id === current ? '✓' : '' }}</span>
           <span class="resume-name">{{ r.id }}</span>
           <span class="modified" :title="new Date(r.modified).toLocaleString()">{{ formatRelative(r.modified) }}</span>
+        </button>
+        <button v-if="canCreate" class="item" type="button" role="menuitem" @click="choose(() => emit('create', name))">
+          <span class="check" aria-hidden="true">+</span>
+          <span class="resume-name">Create “{{ name }}”</span>
         </button>
       </div>
       <hr class="rule" />
@@ -121,6 +157,16 @@ function choose(action: () => void) {
   border-radius: 8px;
   background: var(--panel);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+}
+
+.filter {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--panel);
+  font: inherit;
 }
 
 .list {

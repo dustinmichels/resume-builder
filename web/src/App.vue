@@ -329,6 +329,15 @@ async function syncFiles() {
   }
 }
 
+async function createResume(name: string) {
+  actionError.value = null;
+  try {
+    await library.create(name);
+  } catch (e) {
+    actionError.value = `Could not create ${name}: ${e instanceof Error ? e.message : e}`;
+  }
+}
+
 function promptCreate() {
   prompt.value = {
     title: "New resume",
@@ -429,7 +438,7 @@ function promptSettings() {
         :current="currentId"
         @open="library.refresh().catch(() => {})"
         @select="switchResume"
-        @create="promptCreate"
+        @create="(name?: string) => (name ? createResume(name) : promptCreate())"
         @import="importInput?.click()"
         @duplicate="promptDuplicate"
         @rename="promptRename"
