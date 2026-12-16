@@ -7,8 +7,8 @@ import type { LetterBlock } from "./types";
 
 // Go's \s is [\t\n\f\r ]; JS's is wider.
 const ESCAPABLE = /^(#|>|=|\\|[-+*]([\t\n\f\r ]|$)|\d+[.)]([\t\n\f\r ]|$))/;
-const HEADING = /^#{1,6}(?:[\t\n\f\r ]+(.*?))?[\t\n\f\r ]*$/;
-const BULLET = /^[-+*][\t\n\f\r ]+(.*)$/;
+export const HEADING = /^#{1,6}(?:[\t\n\f\r ]+(.*?))?[\t\n\f\r ]*$/;
+export const BULLET = /^[-+*][\t\n\f\r ]+(.*)$/;
 
 const escapeLines = (s: string, indent: string) =>
   s

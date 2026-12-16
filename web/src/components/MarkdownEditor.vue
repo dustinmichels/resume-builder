@@ -1,34 +1,115 @@
 <script setup lang="ts">
+import { Bold, Heading2, Italic, Link, List } from "@lucide/vue";
 import { defaultKeymap } from "@codemirror/commands";
 import { markdown, markdownKeymap } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorSelection, StateEffect, StateField } from "@codemirror/state";
+import {
+  EditorSelection,
+  StateEffect,
+  StateField,
+  type EditorState,
+  type Line,
+  type Range,
+} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   keymap,
   placeholder as placeholderText,
+  ViewPlugin,
+  WidgetType,
   type Command,
+  type DecorationSet,
+  type ViewUpdate,
 } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue";
+import { BULLET, HEADING } from "../letterMarkdown";
+import { richSpans } from "../rich";
+import PromptDialog, { type PromptRequest } from "./PromptDialog.vue";
 
-// A plain Markdown editor (CodeMirror): the marks stay visible, styled lightly.
+// A Markdown editor (CodeMirror) that reads like the letter: marks and link
+// addresses are hidden, except around the cursor, and a toolbar sets them.
 // Undo is left to the app's document history (App.vue onUndoKey).
 const text = defineModel<string>({ required: true });
 const props = defineProps<{ placeholder?: string }>();
 
 const host = useTemplateRef<HTMLElement>("host");
+const prompt = shallowRef<PromptRequest | null>(null);
 let view: EditorView | null = null;
 
-const style = HighlightStyle.define([
-  { tag: t.heading, fontWeight: "700", fontSize: "1.08em" },
-  { tag: t.strong, fontWeight: "700" },
-  { tag: t.emphasis, fontStyle: "italic" },
-  { tag: t.link, color: "var(--accent)", textDecoration: "underline" },
-  { tag: t.url, color: "var(--faint)" },
-  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--faint)" },
-]);
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+
+/** A line's heading or bullet prefix, and where its text starts. */
+function prefixOf(text: string): { kind: "heading" | "bullet" | null; body: number } {
+  if (HEADING.test(text)) return { kind: "heading", body: /^#+[\t ]*/.exec(text)![0].length };
+  if (BULLET.test(text)) return { kind: "bullet", body: /^[-+*][\t ]+/.exec(text)![0].length };
+  return { kind: null, body: 0 };
+}
+
+const spansOf = (line: Line) => {
+  const body = prefixOf(line.text).body;
+  return richSpans(line.text.slice(body), line.from + body);
+};
+
+class BulletWidget extends WidgetType {
+  override eq() {
+    return true;
+  }
+  toDOM() {
+    const s = document.createElement("span");
+    s.className = "md-bullet";
+    s.textContent = "•";
+    return s;
+  }
+}
+
+const hidden = Decoration.replace({});
+const bullet = Decoration.replace({ widget: new BulletWidget() });
+const faint = Decoration.mark({ class: "md-mark" });
+const heading = Decoration.line({ class: "md-h" });
+const styled = {
+  bold: Decoration.mark({ class: "md-b" }),
+  italic: Decoration.mark({ class: "md-i" }),
+  boldItalic: Decoration.mark({ class: "md-b md-i" }),
+  link: Decoration.mark({ class: "md-link" }),
+};
+
+// Spans the cursor touches show their marks (faint), as does the cursor's
+// line its prefix; the rest are hidden. Letters are short: the whole text is
+// decorated on each change.
+function decorate(v: EditorView): DecorationSet {
+  const { state } = v;
+  const sel = v.hasFocus ? state.selection.ranges : [];
+  const touched = (from: number, to: number) => sel.some((r) => r.from <= to && r.to >= from);
+  const out: Range<Decoration>[] = [];
+  for (let n = 1; n <= state.doc.lines; n++) {
+    const line = state.doc.line(n);
+    const { kind, body } = prefixOf(line.text);
+    if (kind === "heading") out.push(heading.range(line.from));
+    if (kind && body) {
+      const shown = touched(line.from, line.to);
+      out.push((shown ? faint : kind === "heading" ? hidden : bullet).range(line.from, line.from + body));
+    }
+    for (const s of richSpans(line.text.slice(body), line.from + body)) {
+      out.push(styled[s.kind].range(s.textFrom, s.textTo));
+      const mark = touched(s.from, s.to) ? faint : hidden;
+      out.push(mark.range(s.from, s.textFrom), mark.range(s.textTo, s.to));
+    }
+  }
+  return Decoration.set(out, true);
+}
+
+const livePreview = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(v: EditorView) {
+      this.decorations = decorate(v);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.selectionSet || u.focusChanged) this.decorations = decorate(u.view);
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
 
 // The line of a value opened on the page preview, flashed like the sidebar's
 // fields (.revealed); null clears it.
@@ -87,6 +168,82 @@ const toggleStars =
     return true;
   };
 
+/**
+ * Makes the selected lines subheadings or bullets, or plain text when all of
+ * them already are. Blank lines in a selection of several are left alone.
+ */
+const toggleLines =
+  (kind: "heading" | "bullet"): Command =>
+  (v) => {
+    const { state } = v;
+    const lines = new Map<number, Line>();
+    for (const r of state.selection.ranges)
+      for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++)
+        lines.set(n, state.doc.line(n));
+    let targets = [...lines.values()];
+    if (targets.length > 1) targets = targets.filter((l) => l.text.trim());
+    const off = targets.every((l) => prefixOf(l.text).kind === kind);
+    const changes = state.changes(
+      targets.map((l) => ({
+        from: l.from,
+        to: l.from + prefixOf(l.text).body,
+        insert: off ? "" : kind === "heading" ? "## " : "- ",
+      })),
+    );
+    v.dispatch({ changes, selection: state.selection.map(changes, 1) });
+    return true;
+  };
+
+/** Adds a link to the selection, or edits or removes the one at the cursor. */
+const editLink: Command = (v) => {
+  const { state } = v;
+  const r = state.selection.main;
+  const line = state.doc.lineAt(r.from);
+  const link = spansOf(line).find((s) => s.kind === "link" && s.from <= r.from && r.to <= s.to);
+  prompt.value = {
+    title: link ? "Edit link" : "Add link",
+    message: link ? "Leave the address empty to remove the link." : undefined,
+    value: link?.url ?? "",
+    placeholder: "https://…",
+    optional: true,
+    confirmLabel: link ? "Save" : "Add link",
+    run: (input) => {
+      if (v.state.doc !== state.doc) throw new Error("The letter changed meanwhile; try again.");
+      // The markup's link address can't hold spaces or ")".
+      const url = input.replace(/\s/g, "%20").replace(/\)/g, "%29");
+      const [from, to] = link ? [link.from, link.to] : [r.from, r.to];
+      const label = link ? state.sliceDoc(link.textFrom, link.textTo) : state.sliceDoc(r.from, r.to) || url;
+      if (!url && !link) return;
+      if (/[\]\n]/.test(label)) throw new Error("Link text can't contain ] or a line break.");
+      const insert = url ? `[${label}](${url})` : label;
+      v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+      // Once the dialog has closed: the page behind a modal dialog is inert.
+      setTimeout(() => v.focus());
+    },
+  };
+  return true;
+};
+
+const active = reactive({ bold: false, italic: false, link: false, heading: false, bullet: false });
+
+function updateActive(state: EditorState) {
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  const at = spansOf(line).filter((s) => s.textFrom <= head && head <= s.textTo);
+  active.bold = at.some((s) => s.kind === "bold" || s.kind === "boldItalic");
+  active.italic = at.some((s) => s.kind === "italic" || s.kind === "boldItalic");
+  active.link = at.some((s) => s.kind === "link");
+  const { kind } = prefixOf(line.text);
+  active.heading = kind === "heading";
+  active.bullet = kind === "bullet";
+}
+
+function run(command: Command) {
+  if (!view) return;
+  command(view);
+  view.focus();
+}
+
 onMounted(() => {
   view = new EditorView({
     parent: host.value!,
@@ -94,18 +251,20 @@ onMounted(() => {
     extensions: [
       markdown(),
       flashField,
-      syntaxHighlighting(style),
+      livePreview,
       EditorView.lineWrapping,
       placeholderText(props.placeholder ?? ""),
       keymap.of([
         { key: "Mod-b", run: toggleStars(2) },
         { key: "Mod-i", run: toggleStars(1) },
+        { key: "Mod-k", run: editLink },
         ...markdownKeymap,
         ...defaultKeymap,
       ]),
       EditorView.contentAttributes.of({ spellcheck: "true", autocapitalize: "sentences" }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) text.value = u.state.doc.toString();
+        if (u.docChanged || u.selectionSet) updateActive(u.state);
       }),
     ],
   });
@@ -144,7 +303,28 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="host" class="md-editor" />
+  <div class="md-editor">
+    <div class="md-toolbar" @mousedown.prevent>
+      <button type="button" class="md-btn" :aria-pressed="active.bold" :title="`Bold (${MOD}B)`" @click="run(toggleStars(2))">
+        <Bold :size="15" />
+      </button>
+      <button type="button" class="md-btn" :aria-pressed="active.italic" :title="`Italic (${MOD}I)`" @click="run(toggleStars(1))">
+        <Italic :size="15" />
+      </button>
+      <button type="button" class="md-btn" :aria-pressed="active.link" :title="`Link (${MOD}K)`" @click="run(editLink)">
+        <Link :size="15" />
+      </button>
+      <span class="md-sep" />
+      <button type="button" class="md-btn" :aria-pressed="active.heading" title="Subheading" @click="run(toggleLines('heading'))">
+        <Heading2 :size="15" />
+      </button>
+      <button type="button" class="md-btn" :aria-pressed="active.bullet" title="Bullets" @click="run(toggleLines('bullet'))">
+        <List :size="15" />
+      </button>
+    </div>
+    <div ref="host" />
+    <PromptDialog v-model="prompt" />
+  </div>
 </template>
 
 <style scoped>
@@ -161,6 +341,45 @@ defineExpose({
 .md-editor:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.md-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--rule);
+}
+
+.md-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.md-btn:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.md-btn[aria-pressed="true"] {
+  border-color: var(--rule);
+  background: var(--sunken);
+  color: var(--ink);
 }
 
 .md-editor :deep(.cm-editor) {
@@ -181,5 +400,32 @@ defineExpose({
 
 .md-editor :deep(.cm-placeholder) {
   color: var(--faint);
+}
+
+.md-editor :deep(.md-b) {
+  font-weight: 700;
+}
+
+.md-editor :deep(.md-i) {
+  font-style: italic;
+}
+
+.md-editor :deep(.md-link) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.md-editor :deep(.md-h) {
+  font-weight: 700;
+  font-size: 1.08em;
+}
+
+.md-editor :deep(.md-mark),
+.md-editor :deep(.md-bullet) {
+  color: var(--faint);
+}
+
+.md-editor :deep(.md-bullet) {
+  padding-right: 0.5em;
 }
 </style>

@@ -83,9 +83,7 @@ onReveal((path) => {
           @update:model-value="editBody"
         />
         <p class="hint md-hint">
-          Markdown: blank line between paragraphs, <code>## </code> subheading,
-          <code>- </code> bullet, <code>**bold**</code>, <code>*italic*</code>,
-          <code>[link](https://…)</code>.
+          A blank line starts a new paragraph. The Markdown marks show where the cursor is.
         </p>
       </div>
 
@@ -149,10 +147,5 @@ onReveal((path) => {
 
 .md-hint {
   margin: 6px 0 0;
-}
-
-.md-hint code {
-  font-size: 11px;
-  color: var(--ink);
 }
 </style>

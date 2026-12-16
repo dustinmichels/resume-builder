@@ -33,6 +33,35 @@ function parseToHtml(src: string): string {
   return out + textHtml(src.slice(pos))
 }
 
+/** A bold, italic or link span of markup: where it starts and ends, and where its text does, between the marks. */
+export interface RichSpan {
+  kind: 'bold' | 'italic' | 'boldItalic' | 'link'
+  from: number
+  to: number
+  textFrom: number
+  textTo: number
+  url?: string
+}
+
+/** The spans of `src`, each followed by those nested in it, with offsets counted from `at`. */
+export function richSpans(src: string, at = 0): RichSpan[] {
+  const out: RichSpan[] = []
+  for (const m of src.matchAll(RICH)) {
+    const [whole, boldItalic, bold, italic, label, url] = m
+    const from = at + m.index
+    const to = from + whole.length
+    if (label !== undefined) {
+      out.push({ kind: 'link', from, to, textFrom: from + 1, textTo: from + 1 + label.length, url })
+      continue
+    }
+    const text = (boldItalic ?? bold ?? italic)!
+    const n = (whole.length - text.length) / 2
+    const kind = boldItalic !== undefined ? 'boldItalic' : bold !== undefined ? 'bold' : 'italic'
+    out.push({ kind, from, to, textFrom: from + n, textTo: to - n }, ...richSpans(text, from + n))
+  }
+  return out
+}
+
 /** Renders markup as HTML for a contenteditable. All text and attributes are escaped. */
 export function richToHtml(src: string): string {
   const html = parseToHtml(src)
