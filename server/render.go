@@ -20,7 +20,7 @@ const renderTimeout = 30 * time.Second
 type rendered struct {
 	dir      string
 	PDFPath  string
-	SVGs     []string
+	SVGs     [][]byte
 	Warnings []string
 	Fields   []FieldBox // set with the SVGs
 	Columns  []FieldBox // set with the SVGs
@@ -137,7 +137,7 @@ func render(ctx context.Context, templatePath string, files map[string][]byte, s
 				out.Close()
 				return nil, err
 			}
-			out.SVGs = append(out.SVGs, string(b))
+			out.SVGs = append(out.SVGs, b)
 		}
 	}
 	return out, nil
@@ -256,10 +256,12 @@ func extractText(ctx context.Context, pdfPath string) (raw, layout string, err e
 		}
 		return string(out), nil
 	}
-	if raw, err = run("-raw"); err != nil {
-		return "", "", err
-	}
-	if layout, err = run("-layout"); err != nil {
+	var layoutErr error
+	done := make(chan struct{})
+	go func() { layout, layoutErr = run("-layout"); close(done) }()
+	raw, err = run("-raw")
+	<-done
+	if err = errors.Join(err, layoutErr); err != nil {
 		return "", "", err
 	}
 	return raw, layout, nil

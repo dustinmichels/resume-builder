@@ -31,12 +31,16 @@ func renderChecks(t *testing.T, doc string, edit func(string) string) []Check {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	facts, err := inspectPDF(context.Background(), out.PDFPath)
+	tags, err := readTags(context.Background(), out.PDFPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	urls, err := pdfURLs(context.Background(), out.PDFPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := parseDoc(t, doc)
-	return append(accessibilityChecks(d, out.UAErrors, &facts), linkChecks(d, &facts)...)
+	return append(accessibilityChecks(d, out.UAErrors, tags), linkChecks(d, urls, true)...)
 }
 
 func TestAccessibilityChecksRendered(t *testing.T) {

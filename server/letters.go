@@ -437,7 +437,7 @@ func (s *server) letterPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	defer out.Close()
 	doc := ld.asDoc()
-	writeJSON(w, previewOf(r.Context(), out, doc, markdownLetter(ld), func(text string) []Check {
+	writeJSON(w, s.previewOf(r.Context(), "letter", out, doc, markdownLetter(ld), func(text string) []Check {
 		// No dot-leader check: the template draws no leaders, and an ellipsis is prose.
 		l := checkList{group: groupParsers}
 		l.decorativeSymbols(text, textLines(text))
@@ -447,6 +447,16 @@ func (s *server) letterPreview(w http.ResponseWriter, r *http.Request) {
 		}
 		return l.checks
 	}))
+}
+
+// letterA11y checks the letter's PDF tags; see a11yChecks.
+func (s *server) letterA11y(w http.ResponseWriter, r *http.Request) {
+	out, ld, ok := s.renderLetter(w, r, false)
+	if !ok {
+		return
+	}
+	defer out.Close()
+	writeJSON(w, screenReaderChecks(r.Context(), out, ld.asDoc()))
 }
 
 func (s *server) letterLinks(w http.ResponseWriter, r *http.Request) {

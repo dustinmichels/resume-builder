@@ -5,6 +5,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -14,6 +16,8 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -29,6 +33,7 @@ type server struct {
 	dataDir string // "" until the user chooses a folder
 
 	links *linkChecker
+	pages pageCache
 }
 
 func main() {
@@ -88,7 +93,8 @@ func newServer(templatePath, configPath, legacyPath string) (*server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &server{templatePath: templatePath, configPath: configPath, legacyPath: legacyPath, dataDir: c.DataDir, links: newLinkChecker()}, nil
+	return &server{templatePath: templatePath, configPath: configPath, legacyPath: legacyPath, dataDir: c.DataDir, links: newLinkChecker(),
+		pages: pageCache{svgs: map[string][]byte{}, gens: map[string][2][]string{}}}, nil
 }
 
 // newMux routes the API, plus the built editor in ui if it isn't nil.
@@ -121,11 +127,15 @@ func newMux(s *server, ui fs.FS) *http.ServeMux {
 	mux.HandleFunc("DELETE /api/resumes/{id}/letters/{lid}", s.deleteLetter)
 	mux.HandleFunc("GET /api/templates", s.listTemplates)
 	mux.HandleFunc("POST /api/preview", s.preview)
+	mux.HandleFunc("POST /api/thumbnail", s.thumbnail)
+	mux.HandleFunc("GET /api/pages/{file}", s.page)
+	mux.HandleFunc("POST /api/a11y", s.a11yChecks)
 	mux.HandleFunc("POST /api/links", s.checkLinks)
 	mux.HandleFunc("POST /api/pdf", s.pdf)
 	mux.HandleFunc("POST /api/docx", docx)
 	mux.HandleFunc("POST /api/md", markdown)
 	mux.HandleFunc("POST /api/letter/preview", s.letterPreview)
+	mux.HandleFunc("POST /api/letter/a11y", s.letterA11y)
 	mux.HandleFunc("POST /api/letter/links", s.letterLinks)
 	mux.HandleFunc("POST /api/letter/pdf", s.letterPDF)
 	mux.HandleFunc("POST /api/letter/docx", letterDocx)
@@ -142,6 +152,7 @@ func newMux(s *server, ui fs.FS) *http.ServeMux {
 }
 
 type previewResponse struct {
+	// Pages are the URLs of the page images (see pageCache).
 	Pages      []string `json:"pages"`
 	Text       string   `json:"text"`
 	LayoutText string   `json:"layoutText"`
@@ -173,16 +184,43 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer out.Close()
-	writeJSON(w, previewOf(r.Context(), out, doc, markdownResume(doc), func(text string) []Check {
+	writeJSON(w, s.previewOf(r.Context(), "resume", out, doc, markdownResume(doc), func(text string) []Check {
 		return parserChecks(doc, text, len(out.SVGs))
 	}, dateChecks(doc, time.Now())...))
 }
 
-// previewOf describes a rendered document for the preview: its pages, text
-// layer and Markdown, and the checks of its text layer (by parser), tags and
-// links, then extra.
-func previewOf(ctx context.Context, out *rendered, doc Doc, md []byte, parser func(text string) []Check, extra ...Check) previewResponse {
-	resp := previewResponse{Pages: out.SVGs, Warnings: out.Warnings, Fields: out.Fields, Columns: out.Columns, Markdown: string(md)}
+// thumbnail renders a resume's first page as SVG, for the template gallery.
+func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
+	raw, doc, err := readDoc(r)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	tpl, err := s.templateFile(doc.Style.Template)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	out, err := renderResume(r.Context(), tpl, raw, true)
+	if err != nil {
+		renderError(w, err)
+		return
+	}
+	defer out.Close()
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Write([]byte(out.SVGs[0]))
+}
+
+// previewOf describes a rendered document of kind ("resume" or "letter") for
+// the preview: its pages, text layer and Markdown, and the checks of its text
+// layer (by parser) and links, then extra. Screen-reader checks come from
+// a11yChecks.
+func (s *server) previewOf(ctx context.Context, kind string, out *rendered, doc Doc, md []byte, parser func(text string) []Check, extra ...Check) previewResponse {
+	resp := previewResponse{Pages: s.pages.add(kind, out.SVGs), Warnings: out.Warnings, Fields: out.Fields, Columns: out.Columns, Markdown: string(md)}
+	var urls []string
+	var urlErr error
+	done := make(chan struct{})
+	go func() { urls, urlErr = pdfURLs(ctx, out.PDFPath); close(done) }()
 	text, layout, err := extractText(ctx, out.PDFPath)
 	if err != nil {
 		resp.Checks = []Check{{Group: groupParsers, Level: "warn", Title: "Text layer not checked", Detail: err.Error()}}
@@ -190,16 +228,102 @@ func previewOf(ctx context.Context, out *rendered, doc Doc, md []byte, parser fu
 		resp.Text, resp.LayoutText = text, layout
 		resp.Checks = parser(text)
 	}
-	var facts *pdfFacts
-	if f, err := inspectPDF(ctx, out.PDFPath); err != nil {
-		resp.Checks = append(resp.Checks, Check{Group: groupScreenReaders, Level: "warn", Title: "Tags and links not checked", Detail: err.Error()})
-	} else {
-		facts = &f
+	<-done
+	if urlErr != nil {
+		resp.Checks = append(resp.Checks, Check{Group: groupLinks, Level: "warn", Title: "Links in the PDF not checked", Detail: urlErr.Error()})
 	}
-	resp.Checks = append(resp.Checks, accessibilityChecks(doc, out.UAErrors, facts)...)
-	resp.Checks = append(resp.Checks, linkChecks(doc, facts)...)
+	resp.Checks = append(resp.Checks, linkChecks(doc, urls, urlErr == nil)...)
 	resp.Checks = append(resp.Checks, extra...)
 	return resp
+}
+
+// pageCache holds the page images of recent previews, served by page so a
+// preview reply carries URLs rather than megabytes of SVG, and an unchanged
+// page keeps its URL, so the editor neither fetches nor decodes it again.
+type pageCache struct {
+	mu   sync.Mutex
+	svgs map[string][]byte
+	// gens holds, per kind, the page keys of its last two previews, newest
+	// first: the pages the editor may still show (a letter's while the resume
+	// is shown, or a reply that lost a race with a newer one).
+	gens map[string][2][]string
+}
+
+// add stores the pages of a preview of kind and returns their URLs.
+func (c *pageCache) add(kind string, svgs [][]byte) []string {
+	keys := make([]string, len(svgs))
+	urls := make([]string, len(svgs))
+	for i, svg := range svgs {
+		sum := sha256.Sum256(svg)
+		keys[i] = hex.EncodeToString(sum[:12])
+		urls[i] = "/api/pages/" + keys[i] + ".svg"
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	old := c.gens[kind]
+	c.gens[kind] = [2][]string{keys, old[0]}
+	for i, k := range keys {
+		c.svgs[k] = svgs[i]
+	}
+	for _, k := range old[1] {
+		if !c.inUse(k) {
+			delete(c.svgs, k)
+		}
+	}
+	return urls
+}
+
+func (c *pageCache) inUse(key string) bool {
+	for _, g := range c.gens {
+		if slices.Contains(g[0], key) || slices.Contains(g[1], key) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *pageCache) get(key string) ([]byte, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	svg, ok := c.svgs[key]
+	return svg, ok
+}
+
+// page serves a preview page image. Its URL names its content, so it never changes.
+func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	key, ok := strings.CutSuffix(r.PathValue("file"), ".svg")
+	svg, found := s.pages.get(key)
+	if !ok || !found {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	// Shown only as <img>, where SVG never runs script; this also covers opening it directly.
+	w.Header().Set("Content-Security-Policy", "script-src 'none'")
+	w.Write(svg)
+}
+
+// a11yChecks checks the resume's PDF tags. Reading them takes about a second,
+// so it's separate from preview and never holds up the pages.
+func (s *server) a11yChecks(w http.ResponseWriter, r *http.Request) {
+	raw, doc, err := readDoc(r)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	tpl, err := s.templateFile(doc.Style.Template)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	out, err := renderResume(r.Context(), tpl, raw, false)
+	if err != nil {
+		renderError(w, err)
+		return
+	}
+	defer out.Close()
+	writeJSON(w, screenReaderChecks(r.Context(), out, doc))
 }
 
 // checkLinks requests the resume's web links. It's separate from preview so

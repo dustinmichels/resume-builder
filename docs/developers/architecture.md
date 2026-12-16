@@ -20,11 +20,13 @@ typing:
    PDF attachment) into a temp folder and runs `typst compile`.
 2. `typst eval 'query(<field>)'` reads the positions of the invisible field markers, so the editor knows which box on
    the page is which value.
-3. `pdftotext` extracts the text layer, in reading order and layout.
-4. `server/checks.go` and `server/a11y.go` compare the text layer and the tags with the document.
-5. The response carries the page images, the text, the checks, the Markdown export and the field boxes.
+3. `pdftotext` extracts the text layer, in reading order and layout, and `pdfinfo -url` lists the PDF's links.
+4. `server/checks.go` and `server/links.go` compare the text layer and links with the document.
+5. The response carries the page image URLs (`GET /api/pages/<hash>.svg`, named by content so an unchanged page isn't
+   loaded again), the text, the checks, the Markdown export and the field boxes.
 
-Link checks (`POST /api/links`) run separately, so a slow website never holds up a render.
+Two kinds of checks run separately so they never hold up a render: screen-reader checks (`POST /api/a11y`), because
+`pdfinfo -struct-text` takes about a second, and link checks (`POST /api/links`), because a website may be slow.
 
 ## Server files
 
@@ -55,8 +57,9 @@ Link checks (`POST /api/links`) run separately, so a slow website never holds up
 | `GET`/`PUT /api/resumes/{id}/contact`, `/supervisors`         | Contact and supervisors side files      |
 | `POST /api/resumes/{id}/sync`, `/reveal`                     | Sync files, open folder                 |
 | `GET /api/templates`                                         | Templates and their icon sets           |
-| `POST /api/preview`, `/pdf`, `/docx`, `/md`, `/links`        | Resume render and exports               |
-| `POST /api/letter/preview`, `/pdf`, `/docx`, `/md`, `/links` | Letter render and exports               |
+| `POST /api/preview`, `/a11y`, `/links`, `/pdf`, `/docx`, `/md`        | Resume render, checks and exports       |
+| `POST /api/letter/preview`, `/a11y`, `/links`, `/pdf`, `/docx`, `/md` | Letter render, checks and exports       |
+| `GET /api/pages/{hash}.svg`                                  | Preview page images                     |
 | `POST /api/open`, `/choose-folder`, `/save`                  | Desktop app only: native shell          |
 
 ## Build tags

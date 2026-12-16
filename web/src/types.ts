@@ -237,6 +237,7 @@ export interface Check {
 }
 
 export interface Preview {
+  /** URLs of the page images (SVG); an unchanged page keeps its URL. */
   pages: string[]
   text: string
   layoutText: string

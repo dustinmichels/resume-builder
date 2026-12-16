@@ -51,8 +51,9 @@ var (
 )
 
 // linkChecks reports links that won't open, whose printed text names a
-// different address, or (when facts is set) that aren't clickable in the PDF.
-func linkChecks(doc Doc, facts *pdfFacts) []Check {
+// different address, or (when inPDF is set) that aren't among pdfURLs, the
+// PDF's clickable links.
+func linkChecks(doc Doc, pdfURLs []string, inPDF bool) []Check {
 	links := docLinks(doc)
 	if len(links) == 0 {
 		return nil
@@ -68,11 +69,11 @@ func linkChecks(doc Doc, facts *pdfFacts) []Check {
 			l.add("warn", "Link text names a different address: "+link.Label,
 				fmt.Sprintf("On paper readers see %s, but the link opens %s.", link.Label, link.URL))
 		}
-		if facts != nil && !slices.Contains(facts.URLs, link.URL) {
+		if inPDF && !slices.Contains(pdfURLs, link.URL) {
 			unclickable = append(unclickable, fmt.Sprintf("%s → %s", link.Label, link.URL))
 		}
 	}
-	if facts != nil {
+	if inPDF {
 		if len(unclickable) > 0 {
 			l.add("warn", fmt.Sprintf("%d of %d links aren’t clickable in the PDF", len(unclickable), len(links)),
 				"The template shows these fields as plain text, so the link markup is printed instead:\n"+sample(unclickable))

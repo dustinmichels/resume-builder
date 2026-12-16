@@ -11,14 +11,12 @@ import (
 	"strings"
 )
 
-// pdfFacts is what pdfinfo reads from a rendered PDF beyond its text layer.
-type pdfFacts struct {
-	// TagText is the text in tag order, the order screen readers read in.
-	TagText string
+// tagTree is what screen readers get from a rendered PDF's tags.
+type tagTree struct {
+	// Text is the text in tag order, the order screen readers read in.
+	Text string
 	// Headings holds the text of each heading tag (H, H1–H6), in order.
 	Headings []string
-	// URLs are the targets of the PDF's link annotations.
-	URLs []string
 }
 
 var (
@@ -26,28 +24,47 @@ var (
 	urlLineRe    = regexp.MustCompile(`^\s*\d+\s+\S+\s+(.+)$`)
 )
 
-// inspectPDF reads the PDF's tag tree (pdfinfo -struct-text) and link
-// targets (pdfinfo -url).
-func inspectPDF(ctx context.Context, pdfPath string) (pdfFacts, error) {
-	var f pdfFacts
+// readTags reads the PDF's tag tree (pdfinfo -struct-text). It takes about a
+// second on a one-page resume, so it runs apart from the preview.
+func readTags(ctx context.Context, pdfPath string) (*tagTree, error) {
 	if _, err := exec.LookPath("pdfinfo"); err != nil {
-		return f, popplerMissing("pdfinfo")
+		return nil, popplerMissing("pdfinfo")
 	}
 	tree, err := exec.CommandContext(ctx, "pdfinfo", "-struct-text", pdfPath).Output()
 	if err != nil {
-		return f, fmt.Errorf("pdfinfo -struct-text: %w", err)
+		return nil, fmt.Errorf("pdfinfo -struct-text: %w", err)
 	}
-	urls, err := exec.CommandContext(ctx, "pdfinfo", "-url", pdfPath).Output()
+	var t tagTree
+	t.Text, t.Headings = parseTagTree(string(tree))
+	return &t, nil
+}
+
+// pdfURLs reads the targets of the PDF's link annotations (pdfinfo -url).
+func pdfURLs(ctx context.Context, pdfPath string) ([]string, error) {
+	if _, err := exec.LookPath("pdfinfo"); err != nil {
+		return nil, popplerMissing("pdfinfo")
+	}
+	out, err := exec.CommandContext(ctx, "pdfinfo", "-url", pdfPath).Output()
 	if err != nil {
-		return f, fmt.Errorf("pdfinfo -url: %w", err)
+		return nil, fmt.Errorf("pdfinfo -url: %w", err)
 	}
-	f.TagText, f.Headings = parseTagTree(string(tree))
-	for i, line := range strings.Split(string(urls), "\n") {
+	var urls []string
+	for i, line := range strings.Split(string(out), "\n") {
 		if m := urlLineRe.FindStringSubmatch(line); i > 0 && m != nil { // line 0 is the column header
-			f.URLs = append(f.URLs, strings.TrimSpace(m[1]))
+			urls = append(urls, strings.TrimSpace(m[1]))
 		}
 	}
-	return f, nil
+	return urls, nil
+}
+
+// screenReaderChecks renders the checks of what screen readers get from out.
+func screenReaderChecks(ctx context.Context, out *rendered, doc Doc) []Check {
+	tags, err := readTags(ctx, out.PDFPath)
+	checks := accessibilityChecks(doc, out.UAErrors, tags)
+	if err != nil {
+		checks = append(checks, Check{Group: groupScreenReaders, Level: "warn", Title: "Tags not checked", Detail: err.Error()})
+	}
+	return checks
 }
 
 // parseTagTree reads pdfinfo -struct-text output: one tag per line, nested by
@@ -79,8 +96,8 @@ func parseTagTree(tree string) (text string, headings []string) {
 }
 
 // accessibilityChecks reports what screen readers get from the PDF: Typst's
-// PDF/UA-1 validation, the tag tree (when facts is set) and text contrast.
-func accessibilityChecks(doc Doc, uaErrors []string, facts *pdfFacts) []Check {
+// PDF/UA-1 validation, the tag tree (when tags is set) and text contrast.
+func accessibilityChecks(doc Doc, uaErrors []string, tags *tagTree) []Check {
 	l := checkList{group: groupScreenReaders}
 
 	if len(uaErrors) > 0 {
@@ -90,9 +107,9 @@ func accessibilityChecks(doc Doc, uaErrors []string, facts *pdfFacts) []Check {
 		l.add("ok", "Passes Typst’s PDF/UA-1 (accessible PDF) checks", "Tagged, with a language and a title shown in the title bar.")
 	}
 
-	if facts != nil {
+	if tags != nil {
 		groups := contentGroups(doc)
-		missing, outOfOrder := findPieces(groups, facts.TagText, squash)
+		missing, outOfOrder := findPieces(groups, tags.Text, squash)
 		if len(missing) > 0 {
 			l.add("error", fmt.Sprintf("%d of %d text pieces hidden from screen readers", len(missing), pieceCount(groups)),
 				"Not in the PDF’s tags (marked as decoration, or untagged):\n"+sample(missing))
@@ -108,7 +125,7 @@ func accessibilityChecks(doc Doc, uaErrors []string, facts *pdfFacts) []Check {
 		titles := sectionTitles(doc)
 		var plain []string
 		for _, t := range titles {
-			if !slices.ContainsFunc(facts.Headings, func(h string) bool { return squash(h) == squash(t) }) {
+			if !slices.ContainsFunc(tags.Headings, func(h string) bool { return squash(h) == squash(t) }) {
 				plain = append(plain, t)
 			}
 		}

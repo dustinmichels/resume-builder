@@ -1,16 +1,14 @@
 import { shallowRef, watch, type Ref } from 'vue'
-import { api, type DocKind } from '../api'
+import { api, type CheckKind, type DocKind } from '../api'
 import type { Check, PageDoc } from '../types'
 
-// Longer than the preview's: requests reach other sites, so wait for a pause.
-const DEBOUNCE_MS = 1000
-
 /**
- * Requests the document's web links whenever it changes. Results stay up until
- * new ones arrive, so edits elsewhere don't flash "Checking…"; they reset when
- * another document is opened.
+ * Runs the checks too slow for the preview (`what`) whenever the document
+ * changes, `debounceMs` after the last edit. Results stay up until new ones
+ * arrive, so edits elsewhere don't flash "Checking…"; they reset when another
+ * document is opened.
  */
-export function useLinkChecks(kind: DocKind, doc: Readonly<Ref<PageDoc | null>>) {
+export function useChecks(kind: DocKind, what: CheckKind, debounceMs: number, doc: Readonly<Ref<PageDoc | null>>) {
   const checks = shallowRef<Check[] | null>(null)
   const error = shallowRef<string | null>(null)
 
@@ -26,13 +24,13 @@ export function useLinkChecks(kind: DocKind, doc: Readonly<Ref<PageDoc | null>>)
       const controller = new AbortController()
       const timer = setTimeout(async () => {
         try {
-          checks.value = await api.checkLinks(kind, json, controller.signal)
+          checks.value = await api.checks(kind, what, json, controller.signal)
           error.value = null
         } catch (e) {
           if (controller.signal.aborted) return
           error.value = e instanceof Error ? e.message : String(e)
         }
-      }, DEBOUNCE_MS)
+      }, debounceMs)
       onCleanup(() => {
         clearTimeout(timer)
         controller.abort()

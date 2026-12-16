@@ -26,8 +26,7 @@ func TestLinkChecks(t *testing.T) {
 		 {"text": "Hidden", "url": "https://hidden.dev"},
 		 {"text": "", "url": "https://not-on-the-page.dev"}`,
 		`"Built [the map](https://map.dev)"`)
-	facts := &pdfFacts{URLs: []string{"mailto:ada@example.com", "https://github.com/someone", "https://ada.dev", "https://map.dev"}}
-	checks := linkChecks(doc, facts)
+	checks := linkChecks(doc, []string{"mailto:ada@example.com", "https://github.com/someone", "https://ada.dev", "https://map.dev"}, true)
 
 	if got := levelOf(t, checks, "Link won’t open: ada.dev"); got != "warn" {
 		t.Errorf("no scheme: got %s, want warn", got)

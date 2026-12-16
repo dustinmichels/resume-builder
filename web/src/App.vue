@@ -12,12 +12,13 @@ import ResumeMenu from './components/ResumeMenu.vue'
 import SectionsEditor from './components/SectionsEditor.vue'
 import SetupScreen from './components/SetupScreen.vue'
 import StyleEditor from './components/StyleEditor.vue'
+import TemplateGallery from './components/TemplateGallery.vue'
 import SupervisorsEditor from './components/SupervisorsEditor.vue'
 import VersionsPanel from './components/VersionsPanel.vue'
 import { useCoverLetters } from './composables/useCoverLetters'
 import { useLibrary } from './composables/useLibrary'
-import { useLinkChecks } from './composables/useLinkChecks'
-import { usePreview } from './composables/usePreview'
+import { useChecks } from './composables/useChecks'
+import { DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS, usePreview } from './composables/usePreview'
 import { provideTemplate } from './composables/useTemplates'
 import { useUndoHistory } from './composables/useUndoHistory'
 import { provideReveal } from './reveal'
@@ -53,11 +54,16 @@ const pick = <T,>(forResume: Readonly<Ref<T>>, forLetter: Readonly<Ref<T>>) =>
 const resumePreview = usePreview('resume', doc)
 const letterPreview = usePreview('letter', letterDoc)
 const preview = pick(resumePreview.preview, letterPreview.preview)
-const pageUrls = pick(resumePreview.pageUrls, letterPreview.pageUrls)
 const pending = pick(resumePreview.pending, letterPreview.pending)
 const renderError = pick(resumePreview.error, letterPreview.error)
-const resumeLinks = useLinkChecks('resume', doc)
-const letterLinks = useLinkChecks('letter', letterDoc)
+// Tags: pdfinfo takes about a second, so they come apart from the pages.
+const resumeA11y = useChecks('resume', 'a11y', PREVIEW_DEBOUNCE_MS, doc)
+const letterA11y = useChecks('letter', 'a11y', PREVIEW_DEBOUNCE_MS, letterDoc)
+const a11yChecks = pick(resumeA11y.checks, letterA11y.checks)
+const a11yError = pick(resumeA11y.error, letterA11y.error)
+// Web links: requests reach other sites, so wait for a pause in typing.
+const resumeLinks = useChecks('resume', 'links', 1000, doc)
+const letterLinks = useChecks('letter', 'links', 1000, letterDoc)
 const linkChecks = pick(resumeLinks.checks, letterLinks.checks)
 const linkError = pick(resumeLinks.error, letterLinks.error)
 const resumeHistory = useUndoHistory(doc)
@@ -446,6 +452,10 @@ function promptSettings() {
 
         <div v-else-if="panel === 'style'" class="editor-scroll" data-resume-undo>
           <section class="group">
+            <h2 class="group-title">Templates</h2>
+            <TemplateGallery v-model="doc.style" :doc="doc" />
+          </section>
+          <section class="group">
             <h2 class="group-title">Page style</h2>
             <StyleEditor v-model="doc.style" />
           </section>
@@ -495,9 +505,10 @@ function promptSettings() {
         :doc="letterDoc ?? doc"
         :label="onLetter ? 'Cover letter' : 'Resume'"
         :preview="preview"
-        :page-urls="pageUrls"
         :pending="pending"
         :error="renderError"
+        :a11y-checks="a11yChecks"
+        :a11y-error="a11yError"
         :link-checks="linkChecks"
         :link-error="linkError"
         @select="revealInSidebar"

@@ -22,6 +22,9 @@ export type ExportFormat = 'pdf' | 'docx' | 'md'
 export type DocKind = 'resume' | 'letter'
 const renderPath = (kind: DocKind, what: string) => (kind === 'letter' ? `/api/letter/${what}` : `/api/${what}`)
 
+/** Checks the server runs apart from the preview. */
+export type CheckKind = 'a11y' | 'links'
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(path, init)
   if (!res.ok) {
@@ -169,9 +172,16 @@ export const api = {
   async preview(kind: DocKind, json: string, signal: AbortSignal): Promise<Preview> {
     return fetchJSON(renderPath(kind, 'preview'), send('POST', json, signal))
   },
-  /** Requests the document's web links; the server remembers answers for a few minutes. */
-  async checkLinks(kind: DocKind, json: string, signal: AbortSignal): Promise<Check[]> {
-    return fetchJSON(renderPath(kind, 'links'), send('POST', json, signal))
+  /** The resume's first page as SVG, for the Style tab's template gallery. */
+  async thumbnail(json: string, signal: AbortSignal): Promise<string> {
+    return (await request('/api/thumbnail', send('POST', json, signal))).text()
+  },
+  /**
+   * Checks too slow for the preview: the PDF's tags (`a11y`), or the document's
+   * web links (`links`, whose answers the server remembers for a few minutes).
+   */
+  async checks(kind: DocKind, what: CheckKind, json: string, signal: AbortSignal): Promise<Check[]> {
+    return fetchJSON(renderPath(kind, what), send('POST', json, signal))
   },
   async exportAs(kind: DocKind, format: ExportFormat, json: string): Promise<Blob> {
     return (await request(renderPath(kind, format), send('POST', json))).blob()

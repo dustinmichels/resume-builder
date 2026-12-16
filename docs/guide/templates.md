@@ -5,6 +5,13 @@ either design, and its cover letters follow along.
 
 ![The Julia template, with entry icons, a color-coded legend and a bracket beside Education](/screenshots/julia.webp)
 
+## Template gallery
+
+The top of the **Style** tab shows each ready-made look as a thumbnail of your own resume's first page: **Classic**,
+**Julia**, **Navy Serif**, **Modern**, **Minimal**, **Elegant** and **Julia Blue**. Clicking one sets the template and
+every style setting below at once; change any of them afterwards and no thumbnail stays highlighted. The thumbnails
+redraw a moment after your content changes.
+
 ## Style settings
 
 | Setting              | Applies to       | Notes                                                                       |

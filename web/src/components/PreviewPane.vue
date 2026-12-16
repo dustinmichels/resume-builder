@@ -16,15 +16,17 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return renderLinkOpen(tokens, idx, options, env, self)
 }
 
-const { preview, pageUrls, pending, error, doc, label, linkChecks, linkError } = defineProps<{
+const { preview, pending, error, doc, label, a11yChecks, a11yError, linkChecks, linkError } = defineProps<{
   preview: Preview | null
-  pageUrls: string[]
   pending: boolean
   error: string | null
   /** Edited in place by clicking values on the Page tab. */
   doc: PageDoc | null
   /** What the document is, e.g. "Resume" or "Cover letter". */
   label: string
+  /** Screen-reader checks of the PDF's tags, null while the first answer is pending. */
+  a11yChecks: Check[] | null
+  a11yError: string | null
   /** Web link requests, null while the first answer is pending. */
   linkChecks: Check[] | null
   linkError: string | null
@@ -43,10 +45,13 @@ const markdownHtml = computed(() => md.render(preview?.markdown ?? ''))
 
 const checks = computed<Check[]>(() => {
   if (!preview) return []
+  const a11y: Check[] = a11yError
+    ? [{ group: 'Screen readers', level: 'info', title: 'Tags not checked', detail: a11yError }]
+    : (a11yChecks ?? [{ group: 'Screen readers', level: 'info', title: 'Checking tags…' }])
   const web: Check[] = linkError
     ? [{ group: 'Links', level: 'info', title: 'Web links not checked', detail: linkError }]
     : (linkChecks ?? [{ group: 'Links', level: 'info', title: 'Checking web links…' }])
-  return [...preview.checks, ...web]
+  return [...preview.checks, ...a11y, ...web]
 })
 
 const issues = computed(() => checks.value.filter((c) => c.level === 'warn' || c.level === 'error'))
@@ -418,7 +423,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
         <div v-if="!preview && !error" class="empty">Rendering the first preview…</div>
 
         <div v-else-if="tab === 'page'" ref="pagesEl" class="pages">
-          <div v-for="(url, i) in pageUrls" :key="i" class="page">
+          <div v-for="(url, i) in preview?.pages" :key="i" class="page">
             <img :src="url" class="page-img" :alt="`${label} page ${i + 1}`" />
             <template v-if="doc">
               <div
