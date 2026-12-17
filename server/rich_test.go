@@ -12,7 +12,7 @@ import (
 // one place only would make the preview, the exports and the editor disagree.
 func TestRichPatternCopiesMatch(t *testing.T) {
 	want := richPattern.String()
-	copies := map[string]*regexp.Regexp{"../web/src/rich.ts": regexp.MustCompile(`(?m)^const RICH = /(.+)/g$`)}
+	copies := map[string]*regexp.Regexp{"../web/src/rich.ts": regexp.MustCompile(`(?m)^const RICH = /(.+)/g;?$`)}
 	templates, err := filepath.Glob("../template/*.typ")
 	if err != nil || len(templates) == 0 {
 		t.Fatalf("no templates: %v", err)
