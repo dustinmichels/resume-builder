@@ -306,7 +306,8 @@ findings by reader, plus the dates:
   entry's title, date, subtitle and location may read in any order among themselves, since templates arrange them
   differently), section titles not tagged as headings, and accent-color contrast below WCAG AA (4.5:1).
 - **Links**: links without `https://` (or `mailto:`, `tel:`), link text naming a different address than the
-  target, links not clickable in the PDF (markup in a field the template prints as plain text), and web links
+  target, links not clickable in the PDF (markup in a field the template prints as plain text; not those unlinked on
+  purpose with `plainLinks`), and web links
   that don't open. The server requests each web link at most once every 10 minutes, separately from rendering;
   sites that refuse automated requests (LinkedIn's 999) show as unconfirmed, not broken.
 - **Dates**: date ranges that end before they start, and entries not listed newest first (by end date, "Present"
@@ -369,7 +370,10 @@ Select text and press ⌘B, ⌘I or ⌘K (link) to format it; Shift+Enter adds a
 `**bold**`, `*italic*`, `***bold italic***` and `[label](https://link)` in paragraphs, subtitles, bullets,
 subheadings and column lines, and in a letter's paragraphs, bullets and lines under the name; other fields are plain
 text. Content is rendered as literal text, so characters like `#`, `$` and `@` are safe. The schema lives in
-`web/src/types.ts`.
+`web/src/types.ts`. The link dialog's "Clickable in the PDF" box (also in Style) sets `style.plainLinks`, which prints
+text links as their plain label in the PDFs while contacts stay clickable; the link icon at the end of an entry's
+subtitle links the whole subtitle. The Content tab's search box shows only the header, sections, entries and
+subheadings containing the search (Esc clears it).
 
 Column lines can carry an icon, hung in the margin to the left of the line. Click the image button beside a line in
 the sidebar, an icon on the page, or the image button on a line's page editor, then search Lucide's icon set (Enter

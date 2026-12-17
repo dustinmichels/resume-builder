@@ -32,6 +32,11 @@ On Windows and Linux, use <kbd>Ctrl</kbd> for <kbd>⌘</kbd>. Formatting works i
 subheadings and column lines, and in a letter's paragraphs, bullets and header lines. Other fields (names, dates,
 locations) are plain text.
 
+The link dialog has a **Clickable in the PDF** box. Unchecked, links in text (such as a linked company name) print as
+plain text in the PDF while the address stays in the file; contact links stay clickable. It applies to the whole
+resume and its letters, and is also in the **Style** tab. The link icon at the end of an entry's subtitle links the
+whole subtitle, for example to the company's website.
+
 Characters like `#`, `$` and `@` are printed as typed; there's nothing to escape.
 
 ## Icons beside lines

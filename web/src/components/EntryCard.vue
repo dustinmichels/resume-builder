@@ -24,10 +24,13 @@ const open = shallowRef(!entry.value.title && !entry.value.subtitle);
 useOpenOnReveal(() => path, open);
 // An entry without a title (an organization line only) goes by its subtitle.
 const heading = computed(
-  () =>
-    entry.value.title || richToText(entry.value.subtitle) || "Untitled entry",
+  () => entry.value.title || richToText(entry.value.subtitle) || "Untitled entry",
 );
-const shown = useSearchCard(() => entry.value, () => heading.value, open);
+const shown = useSearchCard(
+  () => entry.value,
+  () => heading.value,
+  open,
+);
 const template = useTemplate();
 /** Index of the slot that adds an icon. */
 const iconCount = computed(() => entry.value.icons?.length ?? 0);
@@ -57,8 +60,7 @@ function editSubtitleLink() {
     confirmLabel: url ? "Save" : "Add link",
     // style.plainLinks is resume-wide; offered here, where links are made.
     check: st && {
-      label:
-        "Clickable in the PDF (applies to every link in this resume’s text)",
+      label: "Clickable in the PDF (applies to every link in this resume’s text)",
       value: !st.plainLinks,
     },
     run: (next, clickable) => {
@@ -79,33 +81,16 @@ function editSubtitleLink() {
 <template>
   <div v-show="shown" class="entry" :class="{ open, 'is-hidden': entry.hidden }">
     <div class="entry-head">
-      <span class="handle h-item" title="Drag to reorder" aria-hidden="true"
-        >⠿</span
-      >
-      <button
-        class="toggle"
-        type="button"
-        :aria-expanded="open"
-        @click="open = !open"
-      >
+      <span class="handle h-item" title="Drag to reorder" aria-hidden="true">⠿</span>
+      <button class="toggle" type="button" :aria-expanded="open" @click="open = !open">
         <span class="title">{{ heading }}</span>
         <span class="date">{{ entry.date }}</span>
       </button>
       <VisibilityToggle v-model="entry.hidden" name="entry" />
-      <button
-        class="icon-btn"
-        type="button"
-        title="Duplicate entry"
-        @click="emit('duplicate')"
-      >
+      <button class="icon-btn" type="button" title="Duplicate entry" @click="emit('duplicate')">
         ⧉
       </button>
-      <button
-        class="icon-btn danger"
-        type="button"
-        title="Delete entry"
-        @click="emit('remove')"
-      >
+      <button class="icon-btn danger" type="button" title="Delete entry" @click="emit('remove')">
         ×
       </button>
     </div>
@@ -157,9 +142,7 @@ function editSubtitleLink() {
             type="button"
             class="link-btn"
             :aria-pressed="!!subtitleUrl"
-            :aria-label="
-              subtitleUrl ? 'Edit subtitle link' : 'Link the subtitle'
-            "
+            :aria-label="subtitleUrl ? 'Edit subtitle link' : 'Link the subtitle'"
             :title="
               subtitleUrl
                 ? `Linked to ${subtitleUrl}${plainLinks ? ' (not clickable in the PDF)' : ''}`
@@ -184,12 +167,7 @@ function editSubtitleLink() {
       </label>
       <div class="field wide">
         <span class="field-label">Bullets</span>
-        <StringList
-          v-model="entry.bullets"
-          :path="`${path}.bullets`"
-          add-label="Bullet"
-          rich
-        />
+        <StringList v-model="entry.bullets" :path="`${path}.bullets`" add-label="Bullet" rich />
       </div>
     </div>
   </div>

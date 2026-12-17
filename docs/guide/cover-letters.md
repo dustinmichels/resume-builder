@@ -24,7 +24,8 @@ A letter renders with its resume's letter template, so the two always match:
 - **Heading**, **Greeting** and **Closing** (such as "Sincerely,"; your name is printed below it). Leave the closing
   empty to leave both off.
 - The body is plain Markdown: a blank line between paragraphs, `## ` for a subheading, `- ` for bullets, and
-  `**bold**`, `*italic*` and `[links](https://…)` (⌘B and ⌘I toggle bold and italic).
+  `**bold**`, `*italic*` and `[links](https://…)`. The toolbar above it sets these, and ⌘B and ⌘I toggle bold and
+  italic. Click a link to open it; while its address is shown for editing, ⌘-click (Ctrl-click) opens it.
 - Letters are clickable on the page like the resume. <kbd>Enter</kbd> in a paragraph starts the next one.
 - **Duplicate** and **Rename** sit next to the letter picker; × deletes it (to `.trash`, so nothing is lost).
 

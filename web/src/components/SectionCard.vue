@@ -33,7 +33,11 @@ function dropLegend(s: EntriesSection) {
 const open = shallowRef(false);
 useOpenOnReveal(() => path, open);
 
-const shown = useSearchCard(() => section.value, () => section.value.title, open);
+const shown = useSearchCard(
+  () => section.value,
+  () => section.value.title,
+  open,
+);
 
 const KIND_LABELS = { text: "Paragraphs", entries: "Entries", columns: "Columns" } as const;
 

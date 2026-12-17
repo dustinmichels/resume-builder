@@ -15,6 +15,7 @@ change the folder later with the gear button at the top right.
 | Control                   | What it does                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Resume name ▾**         | Switch resumes, or **New resume…**, **Import JSON…**, **Duplicate…**, **Rename…**, **Delete…**     |
+| **Profile**               | Your details for job applications, shared by every resume; click again to return ([more](./files#profile-and-supervisors)) |
 | Folder button             | Open the resume's folder in Finder (Explorer on Windows)                                           |
 | **Saved**                 | Save status. Edits autosave a moment after you stop typing                                         |
 | **Sync files**            | Write Markdown, Word and PDF copies next to the resume ([more](./downloads#sync-files))            |
@@ -27,7 +28,7 @@ change the folder later with the gear button at the top right.
 
 | Tab               | For                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| **Content**       | Your name, headline, contact links and sections. Drag the grip to reorder anything                      |
+| **Content**       | Your name, headline, contact links and sections. Drag the grip to reorder anything; the search box shows only what matches (<kbd>Esc</kbd> clears it) |
 | **Style**         | Template, accent color, font, text size, margins and markers ([Templates & style](./templates))         |
 | **Cover letters** | Letters for this resume ([Cover letters](./cover-letters))                                              |
 | **Supervisors**   | Per job: company website and a supervisor (name, position, contact, may we contact?). Never printed     |

@@ -70,7 +70,7 @@ What assistive technology gets from the PDF's tags.
 
 - Links without `https://` (or `mailto:`, `tel:`).
 - Link text naming a different address than where the link goes. On paper, people see the text.
-- Links that aren't clickable in the PDF.
+- Links that aren't clickable in the PDF, other than those you made plain text with **Clickable in the PDF**.
 - Web links that don't open. Each is requested at most once every 10 minutes; sites that refuse automated requests
   (LinkedIn) show as unconfirmed, not broken.
 

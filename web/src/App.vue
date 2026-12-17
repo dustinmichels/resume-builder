@@ -602,8 +602,8 @@ function promptSettings() {
         <section class="editor-scroll profile-notes">
           <h2 class="group-title">Additional information & notes</h2>
           <p class="hint">
-            For the "anything else?" box on application forms: projects and context that don't fit on
-            the resume. Also other answers and reminders.
+            For the "anything else?" box on application forms: projects and context that don't fit
+            on the resume. Also other answers and reminders.
           </p>
           <MarkdownEditor v-model="profile.notes" placeholder="Anything else you want at hand" />
         </section>

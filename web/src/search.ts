@@ -1,14 +1,6 @@
 // Filtering the Content panel: App provides the search text, and each card
 // hides itself unless some text inside it contains the search.
-import {
-  computed,
-  inject,
-  provide,
-  shallowRef,
-  watch,
-  type InjectionKey,
-  type Ref,
-} from "vue";
+import { computed, inject, provide, shallowRef, watch, type InjectionKey, type Ref } from "vue";
 
 const KEY: InjectionKey<Readonly<Ref<string>>> = Symbol("search");
 

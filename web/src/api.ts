@@ -143,7 +143,11 @@ export const api = {
     const { value, etag } = await load<Partial<ContactInfo>>("/api/profile");
     // Older files kept skills as one comma-separated string.
     const skills: unknown = value.skills;
-    if (typeof skills === "string") value.skills = skills.split(",").map((s) => s.trim()).filter(Boolean);
+    if (typeof skills === "string")
+      value.skills = skills
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
     if (value.skills) sortSkills(value.skills);
     // Older files kept the "anything else?" text apart from the notes.
     const { additionalInfo, ...rest } = value as Partial<ContactInfo> & { additionalInfo?: string };
