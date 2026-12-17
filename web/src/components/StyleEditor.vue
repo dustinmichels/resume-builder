@@ -1,26 +1,26 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { hasFeature, templateOf, useTemplates } from '../composables/useTemplates'
-import { fontOptions as optionsFor } from '../fonts'
-import type { Style } from '../types'
+import { computed } from "vue";
+import { hasFeature, templateOf, useTemplates } from "../composables/useTemplates";
+import { fontOptions as optionsFor } from "../fonts";
+import type { Style } from "../types";
 
-const style = defineModel<Style>({ required: true })
+const style = defineModel<Style>({ required: true });
 
-const fontOptions = computed(() => optionsFor(style.value.font))
+const fontOptions = computed(() => optionsFor(style.value.font));
 
-const templates = useTemplates()
+const templates = useTemplates();
 /** Classic is stored as no `template` key (undefined, dropped from the JSON). */
 const templateId = computed({
-  get: () => style.value.template ?? '',
+  get: () => style.value.template ?? "",
   set: (id: string) => (style.value.template = id || undefined),
-})
+});
 /** The templates to offer: a document naming one the server doesn't list keeps it as the last option. */
 const templateOptions = computed(() =>
   templates.value.some((t) => t.id === templateId.value)
     ? templates.value
     : [...templates.value, { id: templateId.value, name: templateId.value }],
-)
-const markers = computed(() => hasFeature(templateOf(style.value), 'markers'))
+);
+const markers = computed(() => hasFeature(templateOf(style.value), "markers"));
 </script>
 
 <template>
@@ -49,12 +49,26 @@ const markers = computed(() => hasFeature(templateOf(style.value), 'markers'))
 
     <label class="field">
       <span class="field-label">Text size (pt)</span>
-      <input v-model.number="style.fontSize" class="input" type="number" min="7" max="14" step="0.25" />
+      <input
+        v-model.number="style.fontSize"
+        class="input"
+        type="number"
+        min="7"
+        max="14"
+        step="0.25"
+      />
     </label>
 
     <label class="field">
       <span class="field-label">Page margin (in)</span>
-      <input v-model.number="style.margin" class="input" type="number" min="0.25" max="1.5" step="0.05" />
+      <input
+        v-model.number="style.margin"
+        class="input"
+        type="number"
+        min="0.25"
+        max="1.5"
+        step="0.05"
+      />
     </label>
 
     <template v-if="markers">
@@ -88,7 +102,8 @@ const markers = computed(() => hasFeature(templateOf(style.value), 'markers'))
       </label>
 
       <p class="note">
-        Leaders, bullets and markers are drawn as shapes, so they never appear in the PDF’s text layer.
+        Leaders, bullets and markers are drawn as shapes, so they never appear in the PDF’s text
+        layer.
       </p>
     </template>
   </div>

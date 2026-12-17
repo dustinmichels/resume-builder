@@ -7,17 +7,19 @@ git like any other folder. The folder button in the toolbar opens the current re
 ~/resume-builder/
   Resume/
     resume.json                               the resume, autosaved as you edit
-    resume.md, .docx, .pdf                    copies written by Sync files
+    resume.md                                 Markdown copy, written by Sync files
+    out/
+      resume.docx, .pdf                       Word and PDF copies, written by Sync files
     additional/                               details for applications, never printed
-      contact.json                            Contact tab
+      contact.json                            Profile tab
       supervisors.json                        Supervisors tab
     cover-letters/
       Metro Network Planner.md                a cover letter, in Markdown
-      Metro Network Planner.docx, .pdf        its copies, written by Sync files
+      out/Metro Network Planner.docx, .pdf    its Word and PDF copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
         resume.json, additional/, cover-letters/
-        resume.md, .docx, .pdf
+        resume.md, out/
   Designer CV/
     resume.json
   .trash/
@@ -45,11 +47,14 @@ and each letter inside it. Six months later you can open exactly what you sent.
 
 Restoring replaces only the resume itself; your letters and contact details stay as they are.
 
-## Contact and supervisors
+## Profile and supervisors
 
-The **Contact** and **Supervisors** tabs hold details job applications ask for that don't belong on the page: your
-mailing address and phone, and for each job a supervisor's name, position, contact details and whether they may be
-contacted. They autosave with the resume and are never rendered or exported.
+The **Profile** and **Supervisors** tabs hold details job applications ask for that don't belong on the page. Profile
+has your contact details and mailing address, work eligibility and availability (work authorization, sponsorship,
+start date, relocation, travel, vaccination, driver's license), the voluntary self-identification questions (gender, Hispanic or Latino, race,
+veteran and disability status), skills (a list of tags, sorted alphabetically) and notes. Supervisors has, for each job, the
+company's website and a supervisor's name, position, contact details and whether they may be contacted. They autosave with the resume and are
+never rendered or exported.
 
 Supervisors are matched to entries. If you delete an entry, its supervisor is listed under **No longer in the resume**
 until you remove it.

@@ -1,12 +1,13 @@
 package main
 
-// Exported copies kept beside a resume's documents: resume.json, every cover
-// letter and the same in every saved version get a Markdown (resume only, a
-// letter is Markdown already), a Word and a PDF file of the same name,
+// Exported copies of a resume's documents: resume.json, every cover letter and
+// the same in every saved version get a Word and a PDF file of the same name in
+// an out/ folder beside it, and the resume a Markdown copy beside it (a letter
+// is Markdown already),
 //
-//	<dataDir>/<resume name>/resume.md, resume.docx, resume.pdf
-//	<dataDir>/<resume name>/cover-letters/<letter name>.docx, .pdf
-//	<dataDir>/<resume name>/versions/<version id>/resume.md, …, cover-letters/<letter name>.docx, …
+//	<dataDir>/<resume name>/resume.md, out/resume.docx, out/resume.pdf
+//	<dataDir>/<resume name>/cover-letters/out/<letter name>.docx, .pdf
+//	<dataDir>/<resume name>/versions/<version id>/resume.md, out/…
 
 import (
 	"bytes"
@@ -19,6 +20,15 @@ import (
 	"time"
 )
 
+// exportsDir holds the Word and PDF copies, beside the documents they copy.
+const exportsDir = "out"
+
+// exportBase is the path, less extension, of the Word and PDF copies of the
+// document at name (resume.json or cover-letters/<letter>.md) in folder.
+func exportBase(folder, name string) string {
+	return filepath.Join(folder, filepath.Dir(name), exportsDir, strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+}
+
 type syncFailure struct {
 	File  string `json:"file"`
 	Error string `json:"error"`
@@ -30,7 +40,7 @@ type syncResult struct {
 	Failed  []syncFailure `json:"failed"`
 }
 
-// syncFiles brings the Markdown, Word and PDF beside resume.json and each
+// syncFiles brings the Markdown, Word and PDF copies of resume.json and each
 // cover letter of a resume and of each of its versions up to date. A document
 // that fails to render is reported and the rest still sync.
 func (s *server) syncFiles(w http.ResponseWriter, r *http.Request) {
@@ -63,22 +73,22 @@ func (s *server) exportVersion(ctx context.Context, rdir, vid string, res *syncR
 	s.exportFolder(ctx, filepath.Join(rdir, rel), rel, res)
 }
 
-// exportFolder brings the exports beside resume.json and each cover letter in
+// exportFolder brings the exports of resume.json and each cover letter in
 // folder up to date, adding them to res. folder is a resume's, or the version
 // at rel inside it; res holds paths relative to the resume's folder.
 func (s *server) exportFolder(ctx context.Context, folder, rel string, res *syncResult) {
 	record := func(name string, written []string, err error) {
-		p := filepath.ToSlash(filepath.Join(rel, name))
-		base := strings.TrimSuffix(p, filepath.Ext(p))
-		for _, ext := range written {
-			res.Written = append(res.Written, base+ext)
+		for _, p := range written {
+			if r, rerr := filepath.Rel(folder, p); rerr == nil {
+				res.Written = append(res.Written, filepath.ToSlash(filepath.Join(rel, r)))
+			}
 		}
 		if err != nil {
-			res.Failed = append(res.Failed, syncFailure{File: p, Error: err.Error()})
+			res.Failed = append(res.Failed, syncFailure{File: filepath.ToSlash(filepath.Join(rel, name)), Error: err.Error()})
 		}
 	}
 	resumePath := filepath.Join(folder, resumeFile)
-	written, err := s.syncResume(ctx, resumePath)
+	written, err := s.syncResume(ctx, folder)
 	record(resumeFile, written, err)
 
 	letters, err := listLetters(folder)
@@ -100,7 +110,7 @@ func (s *server) exportFolder(ctx context.Context, folder, rel string, res *sync
 			record(name, nil, depsErr)
 			continue
 		}
-		written, err := s.syncLetter(ctx, filepath.Join(folder, name), resumeRaw, rfi.ModTime())
+		written, err := s.syncLetter(ctx, folder, name, resumeRaw, rfi.ModTime())
 		record(name, written, err)
 	}
 }
@@ -112,9 +122,11 @@ func latest(a, b time.Time) time.Time {
 	return a
 }
 
-// syncResume updates the exports beside the resume JSON at path (the
-// resume or a version); its PDF is also redrawn when older than its template.
-func (s *server) syncResume(ctx context.Context, path string) ([]string, error) {
+// syncResume updates the exports of resume.json in folder (a resume's or a
+// version's) and returns the paths it wrote; its PDF is also redrawn when
+// older than its template.
+func (s *server) syncResume(ctx context.Context, folder string) ([]string, error) {
+	path := filepath.Join(folder, resumeFile)
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -139,15 +151,16 @@ func (s *server) syncResume(ctx context.Context, path string) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	return writeExports(strings.TrimSuffix(path, ".json"), markdownResume(doc), docx, latest(fi.ModTime(), tfi.ModTime()), func() (*rendered, error) {
+	return writeExports(strings.TrimSuffix(path, ".json")+".md", markdownResume(doc), exportBase(folder, resumeFile), docx, latest(fi.ModTime(), tfi.ModTime()), func() (*rendered, error) {
 		return renderResume(ctx, tpl, raw, false)
 	})
 }
 
-// syncLetter updates the exports beside the letter file at path; its PDF is
-// also redrawn when older than the resume (modified at resumeModified) or the
-// resume template's letter template.
-func (s *server) syncLetter(ctx context.Context, path string, resumeRaw []byte, resumeModified time.Time) ([]string, error) {
+// syncLetter updates the exports of the letter at name in folder and returns
+// the paths it wrote; its PDF is also redrawn when older than the resume
+// (modified at resumeModified) or the resume template's letter template.
+func (s *server) syncLetter(ctx context.Context, folder, name string, resumeRaw []byte, resumeModified time.Time) ([]string, error) {
+	path := filepath.Join(folder, name)
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -176,47 +189,51 @@ func (s *server) syncLetter(ctx context.Context, path string, resumeRaw []byte, 
 	if err != nil {
 		return nil, err
 	}
-	return writeExports(strings.TrimSuffix(path, ".md"), nil, docx, latest(fi.ModTime(), latest(resumeModified, tfi.ModTime())), func() (*rendered, error) {
+	return writeExports("", nil, exportBase(folder, name), docx, latest(fi.ModTime(), latest(resumeModified, tfi.ModTime())), func() (*rendered, error) {
 		return render(ctx, tpl, map[string][]byte{"data.json": data}, false)
 	})
 }
 
-// writeExports writes base.md (unless md is nil), base.docx and base.pdf and
-// returns the extensions it wrote. The Markdown and Word files are rewritten when their
+// writeExports writes md to mdPath (unless md is nil), out.docx and out.pdf and
+// returns the paths it wrote. The Markdown and Word files are rewritten when their
 // content differs (both are built deterministically); the PDF when it is
 // older than newest.
-func writeExports(base string, md, docx []byte, newest time.Time, renderPDF func() (*rendered, error)) ([]string, error) {
+func writeExports(mdPath string, md []byte, out string, docx []byte, newest time.Time, renderPDF func() (*rendered, error)) ([]string, error) {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return nil, err
+	}
 	var written []string
 	for _, f := range []struct {
-		ext  string
+		path string
 		body []byte
-	}{{".md", md}, {".docx", docx}} {
+	}{{mdPath, md}, {out + ".docx", docx}} {
 		if f.body == nil {
 			continue
 		}
-		if old, err := os.ReadFile(base + f.ext); err == nil && bytes.Equal(old, f.body) {
+		if old, err := os.ReadFile(f.path); err == nil && bytes.Equal(old, f.body) {
 			continue
 		}
-		if err := writeFileAtomic(base+f.ext, f.body); err != nil {
+		if err := writeFileAtomic(f.path, f.body); err != nil {
 			return written, err
 		}
-		written = append(written, f.ext)
+		written = append(written, f.path)
 	}
 
-	if pdf, err := os.Stat(base + ".pdf"); err == nil && !pdf.ModTime().Before(newest) {
+	pdfPath := out + ".pdf"
+	if pdf, err := os.Stat(pdfPath); err == nil && !pdf.ModTime().Before(newest) {
 		return written, nil
 	}
-	out, err := renderPDF()
+	r, err := renderPDF()
 	if err != nil {
 		return written, err
 	}
-	defer out.Close()
-	pdf, err := os.ReadFile(out.PDFPath)
+	defer r.Close()
+	pdf, err := os.ReadFile(r.PDFPath)
 	if err != nil {
 		return written, err
 	}
-	if err := writeFileAtomic(base+".pdf", pdf); err != nil {
+	if err := writeFileAtomic(pdfPath, pdf); err != nil {
 		return written, err
 	}
-	return append(written, ".pdf"), nil
+	return append(written, pdfPath), nil
 }

@@ -65,3 +65,11 @@ second counts as one step.
 
 History covers the Content and Style tabs and the page editor, and resets when you open another resume or restore a
 version. On the **Cover letters** tab the same keys act on the open letter, which has its own history.
+
+## Keyboard shortcuts
+
+| Keys                                                                         | Does                                                                         |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>⇧</kbd>+<kbd>Tab</kbd> | Next / previous sidebar tab (in the app; browsers keep these for their tabs) |
+| <kbd>⌘S</kbd> (<kbd>Ctrl</kbd>+<kbd>S</kbd>)                                 | Save now                                                                     |
+| <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd>                                               | Undo / redo (see above)                                                      |

@@ -1,118 +1,214 @@
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, watch } from 'vue'
-import { api } from '../api'
-import type { ResumeDoc, Style } from '../types'
+import { computed, onUnmounted, reactive, watch } from "vue";
+import { api } from "../api";
+import type { ResumeDoc, Style } from "../types";
 
 /** A named look: a template and every style setting, applied all at once. */
 interface Preset {
-  name: string
-  description: string
-  style: Style
+  name: string;
+  description: string;
+  style: Style;
 }
 
 const PRESETS: Preset[] = [
   {
-    name: 'Classic',
-    description: 'Helvetica Neue, plum accent, dotted leaders and diamond bullets.',
-    style: { accent: '#7a1a4a', font: 'Helvetica Neue', fontSize: 9.5, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+    name: "Classic",
+    description: "Helvetica Neue, plum accent, dotted leaders and diamond bullets.",
+    style: {
+      accent: "#7a1a4a",
+      font: "Helvetica Neue",
+      fontSize: 9.5,
+      margin: 0.6,
+      leader: "dotted",
+      bullet: "diamond",
+      paragraphMarker: "chevron",
+    },
   },
   {
-    name: 'Classic Source',
-    description: 'Classic in Source Sans 3: a warmer, more readable sans, slightly larger to match.',
-    style: { accent: '#7a1a4a', font: 'Source Sans 3', fontSize: 10, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+    name: "Classic Source",
+    description:
+      "Classic in Source Sans 3: a warmer, more readable sans, slightly larger to match.",
+    style: {
+      accent: "#7a1a4a",
+      font: "Source Sans 3",
+      fontSize: 10,
+      margin: 0.6,
+      leader: "dotted",
+      bullet: "diamond",
+      paragraphMarker: "chevron",
+    },
   },
   {
-    name: 'Classic Bike',
-    description: 'Classic with a faint vintage road bike behind the top-right corner.',
-    style: { template: 'classic-bike', accent: '#7a1a4a', font: 'Helvetica Neue', fontSize: 9.5, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+    name: "Classic Bike",
+    description: "Classic with a faint vintage road bike behind the top-right corner.",
+    style: {
+      template: "classic-bike",
+      accent: "#7a1a4a",
+      font: "Helvetica Neue",
+      fontSize: 9.5,
+      margin: 0.6,
+      leader: "dotted",
+      bullet: "diamond",
+      paragraphMarker: "chevron",
+    },
   },
   {
-    name: 'Classic Source Bike',
-    description: 'Classic Source with a faint vintage road bike behind the top-right corner.',
-    style: { template: 'classic-bike', accent: '#7a1a4a', font: 'Source Sans 3', fontSize: 10, margin: 0.6, leader: 'dotted', bullet: 'diamond', paragraphMarker: 'chevron' },
+    name: "Classic Source Bike",
+    description: "Classic Source with a faint vintage road bike behind the top-right corner.",
+    style: {
+      template: "classic-bike",
+      accent: "#7a1a4a",
+      font: "Source Sans 3",
+      fontSize: 10,
+      margin: 0.6,
+      leader: "dotted",
+      bullet: "diamond",
+      paragraphMarker: "chevron",
+    },
   },
   {
-    name: 'Julia',
-    description: 'Quicksand with Source Sans headings, gray accent, entry icons and legends.',
-    style: { template: 'julia', accent: '#9c9a9b', font: 'Quicksand', fontSize: 8.8, margin: 0.4, leader: 'none', bullet: 'none', paragraphMarker: 'none' },
+    name: "Julia",
+    description: "Quicksand with Source Sans headings, gray accent, entry icons and legends.",
+    style: {
+      template: "julia",
+      accent: "#9c9a9b",
+      font: "Quicksand",
+      fontSize: 8.8,
+      margin: 0.4,
+      leader: "none",
+      bullet: "none",
+      paragraphMarker: "none",
+    },
   },
   {
-    name: 'Navy Serif',
-    description: 'Georgia, navy accent, roomy margins and disc bullets.',
-    style: { accent: '#1f3a5f', font: 'Georgia', fontSize: 10, margin: 0.75, leader: 'dotted', bullet: 'disc', paragraphMarker: 'none' },
+    name: "Navy Serif",
+    description: "Georgia, navy accent, roomy margins and disc bullets.",
+    style: {
+      accent: "#1f3a5f",
+      font: "Georgia",
+      fontSize: 10,
+      margin: 0.75,
+      leader: "dotted",
+      bullet: "disc",
+      paragraphMarker: "none",
+    },
   },
   {
-    name: 'Modern',
-    description: 'Avenir Next, teal accent, solid leaders and square bullets.',
-    style: { accent: '#0f6b63', font: 'Avenir Next', fontSize: 9.5, margin: 0.6, leader: 'solid', bullet: 'square', paragraphMarker: 'none' },
+    name: "Modern",
+    description: "Avenir Next, teal accent, solid leaders and square bullets.",
+    style: {
+      accent: "#0f6b63",
+      font: "Avenir Next",
+      fontSize: 9.5,
+      margin: 0.6,
+      leader: "solid",
+      bullet: "square",
+      paragraphMarker: "none",
+    },
   },
   {
-    name: 'Minimal',
-    description: 'Helvetica in charcoal, no leaders, plain disc bullets.',
-    style: { accent: '#333333', font: 'Helvetica', fontSize: 9.5, margin: 0.7, leader: 'none', bullet: 'disc', paragraphMarker: 'none' },
+    name: "Minimal",
+    description: "Helvetica in charcoal, no leaders, plain disc bullets.",
+    style: {
+      accent: "#333333",
+      font: "Helvetica",
+      fontSize: 9.5,
+      margin: 0.7,
+      leader: "none",
+      bullet: "disc",
+      paragraphMarker: "none",
+    },
   },
   {
-    name: 'Elegant',
-    description: 'Palatino, claret accent, dashed leaders and four-diamond bullets.',
-    style: { accent: '#7b2234', font: 'Palatino', fontSize: 10, margin: 0.7, leader: 'dashed', bullet: 'diamonds', paragraphMarker: 'chevron' },
+    name: "Elegant",
+    description: "Palatino, claret accent, dashed leaders and four-diamond bullets.",
+    style: {
+      accent: "#7b2234",
+      font: "Palatino",
+      fontSize: 10,
+      margin: 0.7,
+      leader: "dashed",
+      bullet: "diamonds",
+      paragraphMarker: "chevron",
+    },
   },
   {
-    name: 'Julia Blue',
-    description: 'The Julia layout in Source Sans 3 with a slate-blue accent.',
-    style: { template: 'julia', accent: '#2f5d7c', font: 'Source Sans 3', fontSize: 9, margin: 0.45, leader: 'none', bullet: 'none', paragraphMarker: 'none' },
+    name: "Julia Blue",
+    description: "The Julia layout in Source Sans 3 with a slate-blue accent.",
+    style: {
+      template: "julia",
+      accent: "#2f5d7c",
+      font: "Source Sans 3",
+      fontSize: 9,
+      margin: 0.45,
+      leader: "none",
+      bullet: "none",
+      paragraphMarker: "none",
+    },
   },
-]
+];
 
-const style = defineModel<Style>({ required: true })
-const props = defineProps<{ doc: ResumeDoc }>()
+const style = defineModel<Style>({ required: true });
+const props = defineProps<{ doc: ResumeDoc }>();
 
-const KEYS = ['template', 'accent', 'font', 'fontSize', 'margin', 'leader', 'bullet', 'paragraphMarker'] as const
-const active = computed(() => PRESETS.find((p) => KEYS.every((k) => (p.style[k] ?? '') === (style.value[k] ?? ''))))
+const KEYS = [
+  "template",
+  "accent",
+  "font",
+  "fontSize",
+  "margin",
+  "leader",
+  "bullet",
+  "paragraphMarker",
+] as const;
+const active = computed(() =>
+  PRESETS.find((p) => KEYS.every((k) => (p.style[k] ?? "") === (style.value[k] ?? ""))),
+);
 
 function apply(p: Preset) {
   // Classic is stored as no `template` key.
-  style.value = { ...p.style, template: p.style.template || undefined }
+  style.value = { ...p.style, template: p.style.template || undefined };
 }
 
 // Thumbnails: the resume's first page in each preset, redrawn when its content changes.
-const thumbs = reactive<Record<string, string>>({})
-let abort: AbortController | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
+const thumbs = reactive<Record<string, string>>({});
+let abort: AbortController | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 function draw() {
-  abort?.abort()
-  const ctrl = (abort = new AbortController())
+  abort?.abort();
+  const ctrl = (abort = new AbortController());
   for (const p of PRESETS) {
     api.thumbnail(JSON.stringify({ ...props.doc, style: p.style }), ctrl.signal).then(
       (svg) => {
-        if (ctrl.signal.aborted) return
-        if (thumbs[p.name]) URL.revokeObjectURL(thumbs[p.name])
-        thumbs[p.name] = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+        if (ctrl.signal.aborted) return;
+        if (thumbs[p.name]) URL.revokeObjectURL(thumbs[p.name]);
+        thumbs[p.name] = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
       },
       (e) => ctrl.signal.aborted || console.error(`Drawing the ${p.name} thumbnail failed.`, e),
-    )
+    );
   }
 }
 
 // The content without its style: style edits don't change the thumbnails.
 watch(
   () => {
-    const { style: _, ...content } = props.doc
-    return JSON.stringify(content)
+    const { style: _, ...content } = props.doc;
+    return JSON.stringify(content);
   },
   (_, old) => {
-    clearTimeout(timer)
-    if (old === undefined) draw()
-    else timer = setTimeout(draw, 800)
+    clearTimeout(timer);
+    if (old === undefined) draw();
+    else timer = setTimeout(draw, 800);
   },
   { immediate: true },
-)
+);
 
 onUnmounted(() => {
-  clearTimeout(timer)
-  abort?.abort()
-  for (const url of Object.values(thumbs)) URL.revokeObjectURL(url)
-})
+  clearTimeout(timer);
+  abort?.abort();
+  for (const url of Object.values(thumbs)) URL.revokeObjectURL(url);
+});
 </script>
 
 <template>

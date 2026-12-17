@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { VueDraggable } from 'vue-draggable-plus'
-import { newContact } from '../factory'
-import type { Basics } from '../types'
-import StringList from './StringList.vue'
+import { VueDraggable } from "vue-draggable-plus";
+import { newContact } from "../factory";
+import type { Basics } from "../types";
+import StringList from "./StringList.vue";
 
-const basics = defineModel<Basics>({ required: true })
+const basics = defineModel<Basics>({ required: true });
 </script>
 
 <template>
@@ -22,14 +22,38 @@ const basics = defineModel<Basics>({ required: true })
     <div class="field">
       <span class="field-label">Contact links</span>
       <VueDraggable v-model="basics.contacts" handle=".h-item" :animation="150" class="contacts">
-        <div v-for="(contact, i) in basics.contacts" :key="contact.id" :data-path="`basics.contacts.${i}`" class="contact">
+        <div
+          v-for="(contact, i) in basics.contacts"
+          :key="contact.id"
+          :data-path="`basics.contacts.${i}`"
+          class="contact"
+        >
           <span class="handle h-item" title="Drag to reorder" aria-hidden="true">⠿</span>
-          <input v-model="contact.text" class="input" placeholder="Shown text" aria-label="Shown text" />
-          <input v-model="contact.url" class="input url" placeholder="Link (optional)" aria-label="Link" />
-          <button class="icon-btn danger" type="button" title="Remove contact" @click="basics.contacts.splice(i, 1)">×</button>
+          <input
+            v-model="contact.text"
+            class="input"
+            placeholder="Shown text"
+            aria-label="Shown text"
+          />
+          <input
+            v-model="contact.url"
+            class="input url"
+            placeholder="Link (optional)"
+            aria-label="Link"
+          />
+          <button
+            class="icon-btn danger"
+            type="button"
+            title="Remove contact"
+            @click="basics.contacts.splice(i, 1)"
+          >
+            ×
+          </button>
         </div>
       </VueDraggable>
-      <button class="btn btn-add add" type="button" @click="basics.contacts.push(newContact())">+ Contact</button>
+      <button class="btn btn-add add" type="button" @click="basics.contacts.push(newContact())">
+        + Contact
+      </button>
     </div>
   </div>
 </template>

@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import { moveIcon, setIcon, spliceIcons } from '../lineIcons'
-import type { IconLines } from '../types'
-import LineIconButton from './LineIconButton.vue'
-import StringList from './StringList.vue'
+import { moveIcon, setIcon, spliceIcons } from "../lineIcons";
+import type { IconLines } from "../types";
+import LineIconButton from "./LineIconButton.vue";
+import StringList from "./StringList.vue";
 
 /** A column's or legend's lines, each with its icon button; icons stay beside their lines. */
-const owner = defineModel<IconLines>({ required: true })
+const owner = defineModel<IconLines>({ required: true });
 const { path, addLabel, sortable, labelColors } = defineProps<{
   /** Field path of the column or legend, e.g. "sections.2.legend". */
-  path: string
-  addLabel: string
+  path: string;
+  addLabel: string;
   /** Show StringList's A–Z button on each line. */
-  sortable?: boolean
+  sortable?: boolean;
   /** A legend: a color swatch beside each line with an icon, editing the icon's label color. */
-  labelColors?: boolean
-}>()
-const emit = defineEmits<{ /** The last line was removed. */ empty: [] }>()
+  labelColors?: boolean;
+}>();
+const emit = defineEmits<{ /** The last line was removed. */ empty: [] }>();
 
 /** The template's ink, which draws a label whose icon has no color (Lucide's). */
-const INK = '#231f20'
+const INK = "#231f20";
 
 function splice(start: number, deleteCount: number, insertCount: number) {
-  spliceIcons(owner.value, start, deleteCount, insertCount)
-  if (!owner.value.lines.length) emit('empty')
+  spliceIcons(owner.value, start, deleteCount, insertCount);
+  if (!owner.value.lines.length) emit("empty");
 }
 
 /** Picking another icon resets the label to that icon's color. */
 function setLabelColor(index: number, color: string) {
-  const icon = owner.value.icons?.[index]
-  if (icon) icon.color = color
+  const icon = owner.value.icons?.[index];
+  if (icon) icon.color = color;
 }
 </script>
 

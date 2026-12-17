@@ -31,10 +31,15 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 <dataDir>/
   <Resume name>/                 folder name = resume id = name shown in the editor
     resume.json
-    resume.md/.docx/.pdf         exports, written by sync
-    additional/contact.json      application details, never printed
+    resume.md                    Markdown export, written by sync
+    out/resume.docx, .pdf        Word and PDF exports, written by sync
+    additional/contact.json      Profile tab: contact details and standard application answers (work authorization,
+                                 sponsorship, startDate, relocation, travel, vaccinated, driversLicense, gender, race, veteran and disability
+                                 status, skills as a list of strings sorted alphabetically, notes), never printed. Read it before
+                                 filling in a form.
     additional/supervisors.json
-    cover-letters/<name>.md      Markdown with YAML front matter, plus .docx/.pdf exports
+    cover-letters/<name>.md      Markdown with YAML front matter
+    cover-letters/out/<name>.docx, .pdf   the letter's Word and PDF exports
     versions/<YYYYMMDD-HHMMSS Label>/   frozen snapshot: resume.json, additional/, cover-letters/, exports
   .trash/                        deleted resumes
 ```
@@ -52,15 +57,19 @@ first). Write each file whole, in one go, and tell the user what you changed so 
    - `text` — the PDF text layer, what parsers read. Make sure the name, contacts, titles, employers and dates come
      through in order.
    - `checks` — `{group, level, title, detail}`; fix every `error` and `warn`, or tell the user why not.
-   - `pages` length — page count. Most resumes should fit on one or two.
+   - `pages` length — page count. The resume must be no more than 2 pages; trim or hide content until it fits.
    - `warnings` — Typst warnings.
      A `422` with `{"error": …}` is a Typst compile error, usually from the content.
 5. **Cover letter.** `POST /api/resumes/{id}/letters {"name":"Acme","letter":{…}}` or `{"name":…,"from":"<existing letter>"}`;
    update with `PUT /api/resumes/{id}/letters/{lid}`. Preview with `POST /api/letter/preview` and body
-   `{"basics": <resume basics>, "style": <resume style>, "letter": <letter>}`; it should be one page.
-6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `.md/.docx/.pdf` beside every resume (`.docx/.pdf` beside every letter)
+   `{"basics": <resume basics>, "style": <resume style>, "letter": <letter>}`; it must be no more than 1 page.
+6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `resume.md` beside every resume and `.docx/.pdf` into the
+   `out/` folder beside every resume and letter (`out/resume.pdf`, `cover-letters/out/<name>.pdf`)
    (response `{written, failed}`). When the user sends an application, `POST /api/resumes/{id}/versions {"label":"Sent to Acme"}`
    freezes the resume, its letters and details, with exports.
+7. **Review before uploading.** You're encouraged to open a copy of the exported PDFs for the user to review
+   (`open "<dataDir>/<id>/out/resume.pdf"` and `cover-letters/out/<name>.pdf`, which open in Preview on macOS) before attaching
+   them to an application or email.
 
 All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file names (spaces → `%20`):
 

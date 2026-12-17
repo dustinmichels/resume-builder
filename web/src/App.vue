@@ -10,11 +10,11 @@ import {
 } from "vue";
 import { api, download, inApp, type ExportFormat } from "./api";
 import BasicsEditor from "./components/BasicsEditor.vue";
-import ContactEditor from "./components/ContactEditor.vue";
 import CoverLetterBar from "./components/CoverLetterBar.vue";
 import CoverLetterEditor from "./components/CoverLetterEditor.vue";
 import DownloadMenu, { type DownloadItem } from "./components/DownloadMenu.vue";
 import PreviewPane from "./components/PreviewPane.vue";
+import ProfileEditor from "./components/ProfileEditor.vue";
 import PromptDialog, { type PromptRequest } from "./components/PromptDialog.vue";
 import ResumeMenu from "./components/ResumeMenu.vue";
 import SectionsEditor from "./components/SectionsEditor.vue";
@@ -71,7 +71,7 @@ const PANELS = {
   content: "Content",
   style: "Style",
   letters: "Cover letters",
-  contact: "Contact",
+  contact: "Profile",
   supervisors: "Supervisors",
   versions: "Versions",
 } as const;
@@ -150,6 +150,7 @@ const fileBase = computed(() => {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const UNDO_KEYS = IS_MAC ? "⌘Z" : "Ctrl+Z";
 const REDO_KEYS = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
+const SAVE_KEYS = IS_MAC ? "⌘S" : "Ctrl+S";
 const REVEAL_LABEL = IS_MAC ? "Open in Finder" : "Open folder";
 
 /**
@@ -175,6 +176,24 @@ function onUndoKey(e: KeyboardEvent) {
 }
 window.addEventListener("keydown", onUndoKey);
 onScopeDispose(() => window.removeEventListener("keydown", onUndoKey));
+
+const PANEL_KEYS = Object.keys(PANELS) as (keyof typeof PANELS)[];
+
+/** Ctrl+Tab / Ctrl+Shift+Tab cycle the sidebar tabs; ⌘S / Ctrl+S saves now. Not inside dialogs. */
+function onAppKey(e: KeyboardEvent) {
+  if (e.isComposing || e.altKey) return;
+  if (e.target instanceof Element && e.target.closest("dialog")) return;
+  if (e.key === "Tab" && e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    const n = PANEL_KEYS.length;
+    panel.value = PANEL_KEYS[(PANEL_KEYS.indexOf(panel.value) + (e.shiftKey ? n - 1 : 1)) % n]!;
+  } else if (e.key.toLowerCase() === "s" && !e.shiftKey && (IS_MAC ? e.metaKey : e.ctrlKey)) {
+    e.preventDefault();
+    save();
+  }
+}
+window.addEventListener("keydown", onAppKey);
+onScopeDispose(() => window.removeEventListener("keydown", onAppKey));
 
 const EXPORT_LABELS = { pdf: "PDF", docx: "Word", md: "Markdown" } as const;
 
@@ -307,7 +326,7 @@ async function revealResume() {
   }
 }
 
-/** Brings resume.md, resume.docx and resume.pdf (and each version's and letter's copies) up to date with the saved resume. */
+/** Brings resume.md, out/resume.docx and out/resume.pdf (and each version's and letter's copies) up to date with the saved resume. */
 async function syncFiles() {
   const id = currentId.value;
   if (!id) return;
@@ -463,7 +482,7 @@ function promptSettings() {
           class="save-status"
           :class="status"
           type="button"
-          :title="saveError ?? 'Changes save automatically. Click to save now.'"
+          :title="saveError ?? `Changes save automatically. Click to save now (${SAVE_KEYS}).`"
           @click="save"
         >
           {{ STATUS_LABELS[status] }}
@@ -550,7 +569,7 @@ function promptSettings() {
 
     <main class="workspace">
       <aside ref="sidebar" class="editor">
-        <div class="editor-tabs" role="tablist">
+        <div class="editor-tabs" role="tablist" title="Ctrl+Tab / Ctrl+Shift+Tab switch tabs">
           <button
             v-for="(label, key) in PANELS"
             :key="key"
@@ -609,10 +628,10 @@ function promptSettings() {
 
         <div v-else-if="panel === 'contact'" class="editor-scroll">
           <p class="hint">
-            Your details for filling in applications. Saved as additional/contact.json in the
-            resume's folder; not printed or exported.
+            Your details and standard answers for filling in applications. Saved as
+            additional/contact.json in the resume's folder; not printed or exported.
           </p>
-          <ContactEditor v-model="contact" />
+          <ProfileEditor v-model="contact" />
         </div>
 
         <div v-else-if="panel === 'supervisors'" class="editor-scroll">

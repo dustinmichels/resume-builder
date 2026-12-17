@@ -145,17 +145,18 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
 ~/resume-builder/
   Resume/
     resume.json                               the resume, autosaved as you edit
-    resume.md, .docx, .pdf                    Markdown, Word and PDF copies, written by Sync files
+    resume.md                                 Markdown copy, written by Sync files
+    out/resume.docx, .pdf                     Word and PDF copies, written by Sync files
     additional/                               supporting details, never printed
       contact.json                            your contact details (Contact tab)
       supervisors.json                        a supervisor per job (Supervisors tab)
     cover-letters/
       MPO Data Analyst.md                     a cover letter, in Markdown (Cover letters tab)
-      MPO Data Analyst.docx, .pdf             its Word and PDF copies, written by Sync files
+      out/MPO Data Analyst.docx, .pdf         its Word and PDF copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
         resume.json, additional/, cover-letters/   the resume, its details and letters as they were saved
-        resume.md, .docx, .pdf                Markdown, Word and PDF copies of the resume and each letter,
+        resume.md, out/                       Markdown, Word and PDF copies of the resume and each letter,
                                               written when the version is saved
   Designer CV/
     resume.json

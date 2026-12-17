@@ -1,52 +1,59 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-import { hasFeature, useTemplate } from '../composables/useTemplates'
-import { useOpenOnReveal } from '../reveal'
-import type { EntriesSection, Section } from '../types'
-import ColumnsEditor from './ColumnsEditor.vue'
-import EntriesEditor from './EntriesEditor.vue'
-import IconLinesEditor from './IconLinesEditor.vue'
-import OptionalColor from './OptionalColor.vue'
-import StringList from './StringList.vue'
-import VisibilityToggle from './VisibilityToggle.vue'
+import { computed, shallowRef } from "vue";
+import { hasFeature, useTemplate } from "../composables/useTemplates";
+import { useOpenOnReveal } from "../reveal";
+import type { EntriesSection, Section } from "../types";
+import ColumnsEditor from "./ColumnsEditor.vue";
+import EntriesEditor from "./EntriesEditor.vue";
+import IconLinesEditor from "./IconLinesEditor.vue";
+import OptionalColor from "./OptionalColor.vue";
+import StringList from "./StringList.vue";
+import VisibilityToggle from "./VisibilityToggle.vue";
 
-const section = defineModel<Section>({ required: true })
-const { path } = defineProps<{ /** Field path of the section, e.g. "sections.2". */ path: string }>()
-const emit = defineEmits<{ remove: [] }>()
+const section = defineModel<Section>({ required: true });
+const { path } = defineProps<{
+  /** Field path of the section, e.g. "sections.2". */ path: string;
+}>();
+const emit = defineEmits<{ remove: [] }>();
 
-const template = useTemplate()
+const template = useTemplate();
 
 // Entries sections only; an option left off is dropped, as is a legend without lines.
-function setFlag(s: EntriesSection, key: 'compact' | 'brackets', on: boolean) {
-  s[key] = on || undefined
+function setFlag(s: EntriesSection, key: "compact" | "brackets", on: boolean) {
+  s[key] = on || undefined;
 }
 function addLegend(s: EntriesSection) {
-  s.legend = { lines: [''] }
+  s.legend = { lines: [""] };
 }
 function dropLegend(s: EntriesSection) {
-  delete s.legend
+  delete s.legend;
 }
 
-const open = shallowRef(false)
-useOpenOnReveal(() => path, open)
+const open = shallowRef(false);
+useOpenOnReveal(() => path, open);
 
-const KIND_LABELS = { text: 'Paragraphs', entries: 'Entries', columns: 'Columns' } as const
+const KIND_LABELS = { text: "Paragraphs", entries: "Entries", columns: "Columns" } as const;
 
 const heading = computed(() => {
-  const s = section.value
-  if (s.title) return s.title
-  if (s.kind === 'columns' && s.variant === 'sections') {
-    return s.columns.map((c) => c.title).filter(Boolean).join(' + ') || 'Untitled columns'
+  const s = section.value;
+  if (s.title) return s.title;
+  if (s.kind === "columns" && s.variant === "sections") {
+    return (
+      s.columns
+        .map((c) => c.title)
+        .filter(Boolean)
+        .join(" + ") || "Untitled columns"
+    );
   }
-  return 'Untitled section'
-})
+  return "Untitled section";
+});
 
 const count = computed(() => {
-  const s = section.value
-  if (s.kind === 'text') return s.paragraphs.length
-  if (s.kind === 'entries') return s.items.filter((i) => i.type === 'entry').length
-  return s.columns.length
-})
+  const s = section.value;
+  if (s.kind === "text") return s.paragraphs.length;
+  if (s.kind === "entries") return s.items.filter((i) => i.type === "entry").length;
+  return s.columns.length;
+});
 </script>
 
 <template>
@@ -54,12 +61,16 @@ const count = computed(() => {
     <header class="section-head">
       <span class="handle h-section" title="Drag to reorder" aria-hidden="true">⠿</span>
       <button class="toggle" type="button" :aria-expanded="open" @click="open = !open">
-        <svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 7 5 3.5 8" /></svg>
+        <svg class="caret" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M3.5 2 7 5 3.5 8" />
+        </svg>
         <span class="title">{{ heading }}</span>
         <span class="meta">{{ KIND_LABELS[section.kind] }} · {{ count }}</span>
       </button>
       <VisibilityToggle v-model="section.hidden" name="section" />
-      <button class="icon-btn danger" type="button" title="Delete section" @click="emit('remove')">×</button>
+      <button class="icon-btn danger" type="button" title="Delete section" @click="emit('remove')">
+        ×
+      </button>
     </header>
 
     <div v-if="open" class="section-body">
@@ -70,14 +81,24 @@ const count = computed(() => {
             v-model="section.title"
             :data-path="`${path}.title`"
             class="input"
-            :placeholder="section.kind === 'columns' && section.variant === 'sections' ? 'None (each column has its own)' : 'Heading'"
+            :placeholder="
+              section.kind === 'columns' && section.variant === 'sections'
+                ? 'None (each column has its own)'
+                : 'Heading'
+            "
           />
         </label>
-        <label v-if="section.kind === 'entries' && hasFeature(template, 'uppercaseTitles')" class="check">
+        <label
+          v-if="section.kind === 'entries' && hasFeature(template, 'uppercaseTitles')"
+          class="check"
+        >
           <input v-model="section.uppercaseTitles" type="checkbox" />
           ALL-CAPS titles
         </label>
-        <label v-if="section.kind === 'entries' && hasFeature(template, 'compactEntries')" class="check">
+        <label
+          v-if="section.kind === 'entries' && hasFeature(template, 'compactEntries')"
+          class="check"
+        >
           <input
             type="checkbox"
             :checked="section.compact"
@@ -85,7 +106,10 @@ const count = computed(() => {
           />
           Compact: one line per entry
         </label>
-        <label v-if="section.kind === 'entries' && hasFeature(template, 'entryBrackets')" class="check">
+        <label
+          v-if="section.kind === 'entries' && hasFeature(template, 'entryBrackets')"
+          class="check"
+        >
           <input
             type="checkbox"
             :checked="section.brackets"
@@ -117,11 +141,23 @@ const count = computed(() => {
             <OptionalColor v-model="section.legend.border" label="Border" initial="#999999" />
           </div>
         </template>
-        <button v-else class="btn btn-add add-legend" type="button" @click="addLegend(section)">+ Legend line</button>
+        <button v-else class="btn btn-add add-legend" type="button" @click="addLegend(section)">
+          + Legend line
+        </button>
       </div>
 
-      <StringList v-if="section.kind === 'text'" v-model="section.paragraphs" :path="`${path}.paragraphs`" add-label="Paragraph" rich />
-      <EntriesEditor v-else-if="section.kind === 'entries'" v-model="section.items" :path="`${path}.items`" />
+      <StringList
+        v-if="section.kind === 'text'"
+        v-model="section.paragraphs"
+        :path="`${path}.paragraphs`"
+        add-label="Paragraph"
+        rich
+      />
+      <EntriesEditor
+        v-else-if="section.kind === 'entries'"
+        v-model="section.items"
+        :path="`${path}.items`"
+      />
       <ColumnsEditor v-else v-model="section.columns" :path="`${path}.columns`" />
     </div>
   </section>

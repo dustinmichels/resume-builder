@@ -3,7 +3,7 @@ package main
 // Cover letters: any number per resume, kept in its folder.
 //
 //	<dataDir>/<resume name>/cover-letters/<letter name>.md
-//	<dataDir>/<resume name>/cover-letters/<letter name>.docx, .pdf   (written by sync)
+//	<dataDir>/<resume name>/cover-letters/out/<letter name>.docx, .pdf   (written by sync)
 //
 // A letter file is Markdown: YAML front matter holds the title, header lines,
 // greeting, closing and body font; the body holds the blocks, `## ` headings,
@@ -32,7 +32,7 @@ import (
 
 const lettersDir = "cover-letters"
 
-// letterExportExts are the files sync writes beside each letter.
+// letterExportExts are the files sync writes for each letter, in exportsDir.
 var letterExportExts = []string{".docx", ".pdf"}
 
 // Letter is the cover letter JSON.
@@ -574,7 +574,7 @@ func (s *server) renameLetter(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusInternalServerError, err)
 			return
 		}
-		from, to := strings.TrimSuffix(p, ".md"), strings.TrimSuffix(target, ".md")
+		from, to := exportBase(rdir, filepath.Join(lettersDir, lid+".md")), exportBase(rdir, filepath.Join(lettersDir, newID+".md"))
 		for _, ext := range letterExportExts {
 			if err := os.Rename(from+ext, to+ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				httpError(w, http.StatusInternalServerError, err)
@@ -617,7 +617,7 @@ func (s *server) deleteLetter(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusInternalServerError, err)
 		return
 	}
-	base := strings.TrimSuffix(p, ".md")
+	base := exportBase(rdir, filepath.Join(lettersDir, lid+".md"))
 	for _, ext := range letterExportExts {
 		if err := os.Remove(base + ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			httpError(w, http.StatusInternalServerError, err)

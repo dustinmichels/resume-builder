@@ -1,56 +1,62 @@
 <script setup lang="ts">
-import { ArrowDownAZ } from '@lucide/vue'
-import { nextTick, useTemplateRef } from 'vue'
-import { VueDraggable } from 'vue-draggable-plus'
-import { sortCommaList } from '../rich'
-import RichText from './RichText.vue'
+import { ArrowDownAZ } from "@lucide/vue";
+import { nextTick, useTemplateRef } from "vue";
+import { VueDraggable } from "vue-draggable-plus";
+import { sortCommaList } from "../rich";
+import RichText from "./RichText.vue";
 
-const items = defineModel<string[]>({ required: true })
-const { path, addLabel = 'Add', rich, placeholder = '', sortable } = defineProps<{
+const items = defineModel<string[]>({ required: true });
+const {
+  path,
+  addLabel = "Add",
+  rich,
+  placeholder = "",
+  sortable,
+} = defineProps<{
   /** Field path of the array; rows are tagged "<path>.<i>". */
-  path: string
-  addLabel?: string
-  rich?: boolean
-  placeholder?: string
+  path: string;
+  addLabel?: string;
+  rich?: boolean;
+  placeholder?: string;
   /** Show a button on each row that sorts its comma-separated items A–Z. */
-  sortable?: boolean
-}>()
+  sortable?: boolean;
+}>();
 
 /** Every change to the rows' order or count, for data kept in step with them. */
 const emit = defineEmits<{
   /** Mirrors `items.splice(start, deleteCount, ...insertCount new rows)`. */
-  splice: [start: number, deleteCount: number, insertCount: number]
-  move: [from: number, to: number]
-}>()
-defineSlots<{ /** Before each row's editor. */ lead?(props: { index: number }): unknown }>()
+  splice: [start: number, deleteCount: number, insertCount: number];
+  move: [from: number, to: number];
+}>();
+defineSlots<{ /** Before each row's editor. */ lead?(props: { index: number }): unknown }>();
 
-const rows = useTemplateRef<HTMLElement>('rows')
+const rows = useTemplateRef<HTMLElement>("rows");
 // Rich rows by index, for moving the caret between them.
-const editors: (InstanceType<typeof RichText> | null)[] = []
+const editors: (InstanceType<typeof RichText> | null)[] = [];
 
 function splice(start: number, deleteCount: number, insertCount = 0) {
-  items.value.splice(start, deleteCount, ...Array<string>(insertCount).fill(''))
-  emit('splice', start, deleteCount, insertCount)
+  items.value.splice(start, deleteCount, ...Array<string>(insertCount).fill(""));
+  emit("splice", start, deleteCount, insertCount);
 }
 
 async function add() {
-  splice(items.value.length, 0, 1)
-  await nextTick()
-  rows.value?.querySelector<HTMLElement>('.row:last-child .input')?.focus()
+  splice(items.value.length, 0, 1);
+  await nextTick();
+  rows.value?.querySelector<HTMLElement>(".row:last-child .input")?.focus();
 }
 
 async function insertAfter(index: number) {
-  splice(index + 1, 0, 1)
-  await nextTick()
-  editors[index + 1]?.focus()
+  splice(index + 1, 0, 1);
+  await nextTick();
+  editors[index + 1]?.focus();
 }
 
 async function removeEmpty(index: number) {
-  if (items.value.length === 1) return
-  splice(index, 1)
-  await nextTick()
-  if (index > 0) editors[index - 1]?.focus()
-  else editors[0]?.focus(false)
+  if (items.value.length === 1) return;
+  splice(index, 1);
+  await nextTick();
+  if (index > 0) editors[index - 1]?.focus();
+  else editors[0]?.focus(false);
 }
 </script>
 
@@ -78,7 +84,13 @@ async function removeEmpty(index: number) {
             @enter="insertAfter(i)"
             @backspace-empty="removeEmpty(i)"
           />
-          <input v-else v-model="items[i]" :data-path="`${path}.${i}`" class="input" :placeholder="placeholder" />
+          <input
+            v-else
+            v-model="items[i]"
+            :data-path="`${path}.${i}`"
+            class="input"
+            :placeholder="placeholder"
+          />
           <button
             v-if="sortable"
             class="icon-btn"
@@ -89,7 +101,13 @@ async function removeEmpty(index: number) {
           >
             <ArrowDownAZ :size="15" aria-hidden="true" />
           </button>
-          <button class="icon-btn danger" type="button" title="Remove" :aria-label="`Remove item ${i + 1}`" @click="splice(i, 1)">
+          <button
+            class="icon-btn danger"
+            type="button"
+            title="Remove"
+            :aria-label="`Remove item ${i + 1}`"
+            @click="splice(i, 1)"
+          >
             ×
           </button>
         </div>

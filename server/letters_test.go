@@ -50,9 +50,9 @@ func TestCoverLetters(t *testing.T) {
 	// Each letter gets Word and PDF copies; its PDF shows the
 	// resume's name, so editing the resume redraws it.
 	want := []string{
-		"cover-letters/Acme 2.docx", "cover-letters/Acme 2.pdf",
-		"cover-letters/Acme.docx", "cover-letters/Acme.pdf",
-		"resume.docx", "resume.md", "resume.pdf",
+		"cover-letters/out/Acme 2.docx", "cover-letters/out/Acme 2.pdf",
+		"cover-letters/out/Acme.docx", "cover-letters/out/Acme.pdf",
+		"out/resume.docx", "out/resume.pdf", "resume.md",
 	}
 	if got := sync(); !slices.Equal(got, want) {
 		t.Fatalf("first sync wrote %q, want %q", got, want)
@@ -61,16 +61,17 @@ func TestCoverLetters(t *testing.T) {
 		t.Fatalf("letter markdown:\n%s", md)
 	}
 	l.call(t, "PUT", "/api/resumes/Resume", exportDoc, 204)
-	if got := sync(); !slices.Contains(got, "cover-letters/Acme.pdf") {
+	if got := sync(); !slices.Contains(got, "cover-letters/out/Acme.pdf") {
 		t.Fatalf("sync after a resume edit wrote %q, without the letter PDFs", got)
 	}
 
 	// Renaming carries the copies along; a taken name is refused.
 	l.call(t, "PATCH", "/api/resumes/Resume/letters/Acme", `{"name":"Acme 2"}`, 409)
 	l.call(t, "PATCH", "/api/resumes/Resume/letters/Acme", `{"name":"Acme Planner"}`, 200)
-	for _, ext := range []string{".md", ".docx", ".pdf"} {
-		if !exists(filepath.Join(ldir, "Acme Planner"+ext)) || exists(filepath.Join(ldir, "Acme"+ext)) {
-			t.Fatalf("%s not renamed with its letter", ext)
+	odir := filepath.Join(ldir, exportsDir)
+	for _, p := range []string{filepath.Join(ldir, "X.md"), filepath.Join(odir, "X.docx"), filepath.Join(odir, "X.pdf")} {
+		if !exists(strings.Replace(p, "X", "Acme Planner", 1)) || exists(strings.Replace(p, "X", "Acme", 1)) {
+			t.Fatalf("%s not renamed with its letter", p)
 		}
 	}
 
@@ -81,7 +82,7 @@ func TestCoverLetters(t *testing.T) {
 	// Deleting moves the letter to the trash and its copies away; a save
 	// still pending for it in the editor can't bring it back.
 	l.call(t, "DELETE", "/api/resumes/Resume/letters/Acme%20Planner", "", 204)
-	if exists(filepath.Join(ldir, "Acme Planner.pdf")) || exists(filepath.Join(ldir, "Acme Planner.md")) || exists(filepath.Join(ldir, "Acme Planner.docx")) {
+	if exists(filepath.Join(odir, "Acme Planner.pdf")) || exists(filepath.Join(ldir, "Acme Planner.md")) || exists(filepath.Join(odir, "Acme Planner.docx")) {
 		t.Fatal("exports survived deleting their letter")
 	}
 	trashed, _ := filepath.Glob(filepath.Join(dir, trashDir, "Resume – Acme Planner *.md"))

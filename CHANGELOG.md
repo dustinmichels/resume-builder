@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-17
+
+- **The Contact tab is now Profile**, in sections: Contact (now with pronouns), Work eligibility & availability (work
+  authorization, sponsorship, start date, relocation, travel, vaccination, driver's license), Voluntary self-identification (gender, Hispanic or
+  Latino, race, veteran and disability status, with the usual form wordings offered), Skills (one box that adds tags,
+  each clickable to edit and with an × to remove, kept sorted and saved as a list) and Notes. Still saved as `additional/contact.json`.
+- **Supervisors has a Company website field** for each job, for application forms that ask for one.
+- **Keyboard shortcuts**: Ctrl+Tab / Ctrl+Shift+Tab cycle the sidebar tabs (in the Mac app; browsers keep these keys),
+  and ⌘S / Ctrl+S saves now.
+- **Sync files writes Word and PDF copies into `out/` folders**: the resume's in `out/`, its letters' in
+  `cover-letters/out/`, and the same inside each version; `resume.md` stays beside `resume.json`.
+
 ## 2026-12-15
 
 - **Cover letter bodies are edited as Markdown** in one text editor (paragraphs, `## ` subheadings, `- ` bullets,

@@ -31,8 +31,8 @@ func TestSyncFiles(t *testing.T) {
 	vdir := filepath.Join(rdir, versionsDir, v.ID)
 	for name, prefix := range map[string]string{
 		resumeFile: "{", sideFiles["contact"]: "{", "cover-letters/Acme.md": "---\n",
-		"resume.md": "# ", "resume.pdf": "%PDF-", "resume.docx": "PK",
-		"cover-letters/Acme.pdf": "%PDF-", "cover-letters/Acme.docx": "PK",
+		"resume.md": "# ", "out/resume.pdf": "%PDF-", "out/resume.docx": "PK",
+		"cover-letters/out/Acme.pdf": "%PDF-", "cover-letters/out/Acme.docx": "PK",
 	} {
 		if b, err := os.ReadFile(filepath.Join(vdir, name)); err != nil || !strings.HasPrefix(string(b), prefix) {
 			t.Fatalf("version %s: %v", name, err)
@@ -59,7 +59,7 @@ func TestSyncFiles(t *testing.T) {
 	}
 
 	res := sync()
-	want := []string{"cover-letters/Acme.docx", "cover-letters/Acme.pdf", "resume.docx", "resume.md", "resume.pdf"}
+	want := []string{"cover-letters/out/Acme.docx", "cover-letters/out/Acme.pdf", "out/resume.docx", "out/resume.pdf", "resume.md"}
 	if !slices.Equal(res.Written, want) {
 		t.Fatalf("first sync wrote %q, want %q", res.Written, want)
 	}

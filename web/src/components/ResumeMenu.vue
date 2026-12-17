@@ -1,64 +1,76 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
-import { useMenu } from '../composables/useMenu'
-import { formatRelative } from '../format'
-import type { DocSummary } from '../types'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
+import { useMenu } from "../composables/useMenu";
+import { formatRelative } from "../format";
+import type { DocSummary } from "../types";
 
 const props = defineProps<{
-  resumes: DocSummary[]
-  current: string | null
-}>()
+  resumes: DocSummary[];
+  current: string | null;
+}>();
 
 const emit = defineEmits<{
   /** The menu opened; refresh the list. */
-  open: []
-  select: [id: string]
+  open: [];
+  select: [id: string];
   /** With a name: create it now. Without: ask for one. */
-  create: [name?: string]
-  import: []
-  duplicate: []
-  rename: []
-  remove: []
-}>()
+  create: [name?: string];
+  import: [];
+  duplicate: [];
+  rename: [];
+  remove: [];
+}>();
 
-const root = useTemplateRef<HTMLElement>('root')
-const open = useMenu(root)
-const filterInput = useTemplateRef<HTMLInputElement>('filter')
-const query = shallowRef('')
+const root = useTemplateRef<HTMLElement>("root");
+const open = useMenu(root);
+const filterInput = useTemplateRef<HTMLInputElement>("filter");
+const query = shallowRef("");
 
-const name = computed(() => query.value.trim())
+const name = computed(() => query.value.trim());
 const matches = computed(() => {
-  const q = name.value.toLowerCase()
-  return q ? props.resumes.filter((r) => r.id.toLowerCase().includes(q)) : props.resumes
-})
-const canCreate = computed(() => name.value !== '' && !props.resumes.some((r) => r.id.toLowerCase() === name.value.toLowerCase()))
+  const q = name.value.toLowerCase();
+  return q ? props.resumes.filter((r) => r.id.toLowerCase().includes(q)) : props.resumes;
+});
+const canCreate = computed(
+  () =>
+    name.value !== "" &&
+    !props.resumes.some((r) => r.id.toLowerCase() === name.value.toLowerCase()),
+);
 
 watch(open, async (isOpen) => {
-  if (!isOpen) return
-  query.value = ''
-  emit('open')
-  await nextTick()
-  filterInput.value?.focus()
-})
+  if (!isOpen) return;
+  query.value = "";
+  emit("open");
+  await nextTick();
+  filterInput.value?.focus();
+});
 
 /** Enter opens the first match, else creates a resume with the typed name. */
 function onEnter() {
-  const first = matches.value[0]
-  if (first) choose(() => emit('select', first.id))
-  else if (canCreate.value) choose(() => emit('create', name.value))
+  const first = matches.value[0];
+  if (first) choose(() => emit("select", first.id));
+  else if (canCreate.value) choose(() => emit("create", name.value));
 }
 
 function choose(action: () => void) {
-  open.value = false
-  action()
+  open.value = false;
+  action();
 }
 </script>
 
 <template>
   <div ref="root" class="resume-menu">
-    <button class="switcher" type="button" aria-haspopup="menu" :aria-expanded="open" @click="open = !open">
-      <span class="name">{{ current ?? 'Resume' }}</span>
-      <svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" /></svg>
+    <button
+      class="switcher"
+      type="button"
+      aria-haspopup="menu"
+      :aria-expanded="open"
+      @click="open = !open"
+    >
+      <span class="name">{{ current ?? "Resume" }}</span>
+      <svg class="caret" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2 3.5 5 6.5 8 3.5" />
+      </svg>
     </button>
 
     <div v-if="open" class="menu" role="menu">
@@ -83,22 +95,45 @@ function choose(action: () => void) {
           :aria-checked="r.id === current"
           @click="choose(() => emit('select', r.id))"
         >
-          <span class="check" aria-hidden="true">{{ r.id === current ? '✓' : '' }}</span>
+          <span class="check" aria-hidden="true">{{ r.id === current ? "✓" : "" }}</span>
           <span class="resume-name">{{ r.id }}</span>
-          <span class="modified" :title="new Date(r.modified).toLocaleString()">{{ formatRelative(r.modified) }}</span>
+          <span class="modified" :title="new Date(r.modified).toLocaleString()">{{
+            formatRelative(r.modified)
+          }}</span>
         </button>
-        <button v-if="canCreate" class="item" type="button" role="menuitem" @click="choose(() => emit('create', name))">
+        <button
+          v-if="canCreate"
+          class="item"
+          type="button"
+          role="menuitem"
+          @click="choose(() => emit('create', name))"
+        >
           <span class="check" aria-hidden="true">+</span>
           <span class="resume-name">Create “{{ name }}”</span>
         </button>
       </div>
       <hr class="rule" />
-      <button class="item" type="button" role="menuitem" @click="choose(() => emit('create'))">New resume…</button>
-      <button class="item" type="button" role="menuitem" @click="choose(() => emit('import'))">Import JSON…</button>
+      <button class="item" type="button" role="menuitem" @click="choose(() => emit('create'))">
+        New resume…
+      </button>
+      <button class="item" type="button" role="menuitem" @click="choose(() => emit('import'))">
+        Import JSON…
+      </button>
       <template v-if="current">
-        <button class="item" type="button" role="menuitem" @click="choose(() => emit('duplicate'))">Duplicate…</button>
-        <button class="item" type="button" role="menuitem" @click="choose(() => emit('rename'))">Rename…</button>
-        <button class="item danger" type="button" role="menuitem" @click="choose(() => emit('remove'))">Delete…</button>
+        <button class="item" type="button" role="menuitem" @click="choose(() => emit('duplicate'))">
+          Duplicate…
+        </button>
+        <button class="item" type="button" role="menuitem" @click="choose(() => emit('rename'))">
+          Rename…
+        </button>
+        <button
+          class="item danger"
+          type="button"
+          role="menuitem"
+          @click="choose(() => emit('remove'))"
+        >
+          Delete…
+        </button>
       </template>
     </div>
   </div>
@@ -124,7 +159,7 @@ function choose(action: () => void) {
 }
 
 .switcher:hover,
-.switcher[aria-expanded='true'] {
+.switcher[aria-expanded="true"] {
   background: var(--sunken);
 }
 
@@ -209,7 +244,7 @@ function choose(action: () => void) {
   white-space: nowrap;
 }
 
-.resume[aria-checked='true'] .resume-name {
+.resume[aria-checked="true"] .resume-name {
   font-weight: 600;
 }
 

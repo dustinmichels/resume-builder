@@ -30,16 +30,16 @@ type DocContact struct {
 // Hidden sections, items and columns stay in the saved resume but are left
 // off the page and out of every export.
 type DocSection struct {
-	Kind            string        `json:"kind"`
-	Hidden          bool          `json:"hidden"`
-	Title           string        `json:"title"`
-	Paragraphs      []string      `json:"paragraphs"`
-	UppercaseTitles bool          `json:"uppercaseTitles"`
-	Items           []DocItem     `json:"items"`
-	Variant         string        `json:"variant"`
-	Columns         []DocColumn   `json:"columns"`
-	Compact         bool          `json:"compact"` // Julia: each entry on one line
-	Legend          *DocLegend    `json:"legend"`  // Julia: labelled icons after the title
+	Kind            string      `json:"kind"`
+	Hidden          bool        `json:"hidden"`
+	Title           string      `json:"title"`
+	Paragraphs      []string    `json:"paragraphs"`
+	UppercaseTitles bool        `json:"uppercaseTitles"`
+	Items           []DocItem   `json:"items"`
+	Variant         string      `json:"variant"`
+	Columns         []DocColumn `json:"columns"`
+	Compact         bool        `json:"compact"` // Julia: each entry on one line
+	Legend          *DocLegend  `json:"legend"`  // Julia: labelled icons after the title
 }
 
 type DocItem struct {

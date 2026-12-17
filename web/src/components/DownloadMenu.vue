@@ -1,33 +1,41 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-import { useMenu } from '../composables/useMenu'
+import { useTemplateRef } from "vue";
+import { useMenu } from "../composables/useMenu";
 
 export interface DownloadItem {
-  label: string
-  disabled: boolean
-  action: () => void
+  label: string;
+  disabled: boolean;
+  action: () => void;
 }
 
 defineProps<{
-  items: DownloadItem[]
+  items: DownloadItem[];
   /** Replaces "Download" on the trigger while one of the items is working. */
-  busyLabel?: string | null
-}>()
+  busyLabel?: string | null;
+}>();
 
-const root = useTemplateRef<HTMLElement>('root')
-const open = useMenu(root)
+const root = useTemplateRef<HTMLElement>("root");
+const open = useMenu(root);
 
 function choose(item: DownloadItem) {
-  open.value = false
-  item.action()
+  open.value = false;
+  item.action();
 }
 </script>
 
 <template>
   <div ref="root" class="download-menu">
-    <button class="btn btn-quiet" type="button" aria-haspopup="menu" :aria-expanded="open" @click="open = !open">
-      {{ busyLabel ?? 'Download' }}
-      <svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" /></svg>
+    <button
+      class="btn btn-quiet"
+      type="button"
+      aria-haspopup="menu"
+      :aria-expanded="open"
+      @click="open = !open"
+    >
+      {{ busyLabel ?? "Download" }}
+      <svg class="caret" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2 3.5 5 6.5 8 3.5" />
+      </svg>
     </button>
 
     <div v-if="open" class="menu" role="menu">
@@ -51,7 +59,7 @@ function choose(item: DownloadItem) {
   position: relative;
 }
 
-.btn[aria-expanded='true'] {
+.btn[aria-expanded="true"] {
   background: var(--sunken);
   color: var(--ink);
 }

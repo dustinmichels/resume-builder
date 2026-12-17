@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Eye, EyeOff } from '@lucide/vue'
+import { Eye, EyeOff } from "@lucide/vue";
 
 /** Bound to a section's, item's or column's `hidden` flag; absent means shown. */
-const hidden = defineModel<boolean | undefined>()
-const { name } = defineProps<{ /** What is toggled, for the tooltip, e.g. "entry". */ name: string }>()
+const hidden = defineModel<boolean | undefined>();
+const { name } = defineProps<{
+  /** What is toggled, for the tooltip, e.g. "entry". */ name: string;
+}>();
 </script>
 
 <template>

@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
-import { api, inApp } from '../api'
+import { shallowRef } from "vue";
+import { api, inApp } from "../api";
 
 const props = defineProps<{
-  defaultDataDir: string
-  choose: (path: string) => Promise<void>
-}>()
+  defaultDataDir: string;
+  choose: (path: string) => Promise<void>;
+}>();
 
-const path = shallowRef(props.defaultDataDir)
-const busy = shallowRef(false)
-const error = shallowRef<string | null>(null)
+const path = shallowRef(props.defaultDataDir);
+const busy = shallowRef(false);
+const error = shallowRef<string | null>(null);
 
 async function submit() {
-  busy.value = true
-  error.value = null
+  busy.value = true;
+  error.value = null;
   try {
-    await props.choose(path.value.trim())
+    await props.choose(path.value.trim());
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = e instanceof Error ? e.message : String(e);
   } finally {
-    busy.value = false
+    busy.value = false;
   }
 }
 
 async function browse() {
-  error.value = null
+  error.value = null;
   try {
-    path.value = (await api.chooseFolder()) || path.value
+    path.value = (await api.chooseFolder()) || path.value;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = e instanceof Error ? e.message : String(e);
   }
 }
 </script>
@@ -38,20 +38,22 @@ async function browse() {
     <form class="card" @submit.prevent="submit">
       <h1 class="title">Choose where to keep your resumes</h1>
       <p class="text">
-        Your resumes and their saved versions are kept as plain JSON files in this folder. It is created if it doesn't
-        exist yet.
+        Your resumes and their saved versions are kept as plain JSON files in this folder. It is
+        created if it doesn't exist yet.
       </p>
       <label class="field">
         <span class="field-label">Data folder</span>
         <span class="answer">
           <input v-model="path" class="input" required spellcheck="false" autocomplete="off" />
-          <button v-if="inApp" class="btn" type="button" :disabled="busy" @click="browse">Choose…</button>
+          <button v-if="inApp" class="btn" type="button" :disabled="busy" @click="browse">
+            Choose…
+          </button>
         </span>
       </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="buttons">
         <button class="btn btn-primary" type="submit" :disabled="busy">
-          {{ busy ? 'Creating…' : 'Create folder' }}
+          {{ busy ? "Creating…" : "Create folder" }}
         </button>
       </div>
     </form>

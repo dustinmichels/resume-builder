@@ -15,6 +15,10 @@ import type {
   Version,
 } from "./types";
 
+/** Sorts skills in place, alphabetically regardless of case; files written by other apps may be unsorted. */
+export const sortSkills = (skills: string[]) =>
+  skills.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
 /** Formats the server renders; each is also the file extension. */
 export type ExportFormat = "pdf" | "docx" | "md";
 
@@ -137,6 +141,10 @@ export const api = {
   /** Files the resume never saved read as defaults. */
   async getContact(id: string): Promise<Loaded<ContactInfo>> {
     const { value, etag } = await load<Partial<ContactInfo>>(`${resumePath(id)}/contact`);
+    // Older files kept skills as one comma-separated string.
+    const skills: unknown = value.skills;
+    if (typeof skills === "string") value.skills = skills.split(",").map((s) => s.trim()).filter(Boolean);
+    if (value.skills) sortSkills(value.skills);
     return { value: { ...newContactInfo(), ...value }, etag };
   },
   async saveContact(id: string, json: string, etag: string | null): Promise<string | null> {

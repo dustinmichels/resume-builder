@@ -7,8 +7,8 @@ package main
 //	<dataDir>/<resume name>/additional/contact.json, supervisors.json   (side files, optional)
 //	<dataDir>/<resume name>/cover-letters/<letter name>.md   (see letters.go)
 //	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, additional/…, cover-letters/…   (a snapshot of the above)
-//	<dataDir>/<resume name>/[versions/<version id>/]resume.md, .docx, .pdf     (exports, see sync.go)
-//	<dataDir>/<resume name>/[versions/<version id>/]cover-letters/<name>.docx, .pdf
+//	<dataDir>/<resume name>/[versions/<version id>/]resume.md, out/resume.docx, .pdf     (exports, see sync.go)
+//	<dataDir>/<resume name>/[versions/<version id>/]cover-letters/out/<name>.docx, .pdf
 //	<dataDir>/.trash/<resume name> <YYYYMMDD-HHMMSS>/
 //	<dataDir>/.trash/<resume name> – <letter name> <YYYYMMDD-HHMMSS>.md
 

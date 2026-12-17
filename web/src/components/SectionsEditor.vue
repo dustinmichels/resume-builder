@@ -1,30 +1,30 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
-import { VueDraggable } from 'vue-draggable-plus'
-import { newSection } from '../factory'
-import type { Section, SectionKind } from '../types'
-import PromptDialog, { type PromptRequest } from './PromptDialog.vue'
-import SectionCard from './SectionCard.vue'
+import { shallowRef } from "vue";
+import { VueDraggable } from "vue-draggable-plus";
+import { newSection } from "../factory";
+import type { Section, SectionKind } from "../types";
+import PromptDialog, { type PromptRequest } from "./PromptDialog.vue";
+import SectionCard from "./SectionCard.vue";
 
-const sections = defineModel<Section[]>({ required: true })
-const prompt = shallowRef<PromptRequest | null>(null)
+const sections = defineModel<Section[]>({ required: true });
+const prompt = shallowRef<PromptRequest | null>(null);
 
 const ADD_OPTIONS: { kind: SectionKind; label: string; hint: string }[] = [
-  { kind: 'entries', label: 'Entries', hint: 'Jobs, schools, volunteer roles' },
-  { kind: 'text', label: 'Paragraphs', hint: 'Profile, summary' },
-  { kind: 'columns', label: 'Columns', hint: 'Skills table, languages' },
-]
+  { kind: "entries", label: "Entries", hint: "Jobs, schools, volunteer roles" },
+  { kind: "text", label: "Paragraphs", hint: "Profile, summary" },
+  { kind: "columns", label: "Columns", hint: "Skills table, languages" },
+];
 
 function remove(section: Section) {
   prompt.value = {
-    title: `Delete ${section.title || 'this section'} and everything in it?`,
-    confirmLabel: 'Delete',
+    title: `Delete ${section.title || "this section"} and everything in it?`,
+    confirmLabel: "Delete",
     danger: true,
     run: () => {
-      const i = sections.value.indexOf(section)
-      if (i >= 0) sections.value.splice(i, 1)
+      const i = sections.value.indexOf(section);
+      if (i >= 0) sections.value.splice(i, 1);
     },
-  }
+  };
 }
 </script>
 

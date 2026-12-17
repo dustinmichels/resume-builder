@@ -1,69 +1,84 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { newSupervisor } from '../factory'
-import { jobLabel } from '../format'
-import { richToText } from '../rich'
-import type { Section, Supervisor, SupervisorsDoc } from '../types'
+import { computed } from "vue";
+import { newSupervisor } from "../factory";
+import { jobLabel } from "../format";
+import { richToText } from "../rich";
+import type { Section, Supervisor, SupervisorsDoc } from "../types";
 
-const { sections } = defineProps<{ sections: Section[] }>()
-const doc = defineModel<SupervisorsDoc>({ required: true })
+const { sections } = defineProps<{ sections: Section[] }>();
+const doc = defineModel<SupervisorsDoc>({ required: true });
 
 interface Row {
-  entryId: string
-  title: string
-  detail: string
-  date: string
-  job: string
-  supervisor?: Supervisor
+  entryId: string;
+  title: string;
+  detail: string;
+  date: string;
+  job: string;
+  supervisor?: Supervisor;
 }
 
-const FIELDS: { key: Exclude<keyof Supervisor, 'entryId' | 'job' | 'canContact'>; label: string; type?: string; rows?: number }[] = [
-  { key: 'name', label: 'Name' },
-  { key: 'position', label: 'Position' },
-  { key: 'email', label: 'Email', type: 'email' },
-  { key: 'phone', label: 'Phone', type: 'tel' },
-  { key: 'address', label: 'Street address', rows: 2 },
-  { key: 'city', label: 'City' },
-  { key: 'region', label: 'State / region' },
-  { key: 'postalCode', label: 'Postal code' },
-  { key: 'country', label: 'Country' },
-]
+const FIELDS: {
+  key: Exclude<keyof Supervisor, "entryId" | "job" | "canContact">;
+  label: string;
+  type?: string;
+  rows?: number;
+}[] = [
+  { key: "companyWebsite", label: "Company website", type: "url" },
+  { key: "name", label: "Name" },
+  { key: "position", label: "Position" },
+  { key: "email", label: "Email", type: "email" },
+  { key: "phone", label: "Phone", type: "tel" },
+  { key: "address", label: "Street address", rows: 2 },
+  { key: "city", label: "City" },
+  { key: "region", label: "State / region" },
+  { key: "postalCode", label: "Postal code" },
+  { key: "country", label: "Country" },
+];
 
 // One group per entries section, then the supervisors whose entry was deleted.
 const groups = computed(() => {
-  const byEntry = new Map(doc.value.supervisors.map((s) => [s.entryId, s]))
-  const out: { key: string; title: string; rows: Row[] }[] = []
+  const byEntry = new Map(doc.value.supervisors.map((s) => [s.entryId, s]));
+  const out: { key: string; title: string; rows: Row[] }[] = [];
   for (const section of sections) {
-    if (section.kind !== 'entries') continue
-    const rows: Row[] = []
+    if (section.kind !== "entries") continue;
+    const rows: Row[] = [];
     for (const item of section.items) {
-      if (item.type !== 'entry') continue
+      if (item.type !== "entry") continue;
       rows.push({
         entryId: item.id,
-        title: richToText(item.title) || 'Untitled entry',
+        title: richToText(item.title) || "Untitled entry",
         detail: richToText(item.subtitle),
         date: item.date,
         job: jobLabel(item),
         supervisor: byEntry.get(item.id),
-      })
-      byEntry.delete(item.id)
+      });
+      byEntry.delete(item.id);
     }
-    out.push({ key: section.id, title: section.title || 'Untitled section', rows })
+    out.push({ key: section.id, title: section.title || "Untitled section", rows });
   }
   if (byEntry.size) {
-    const rows = [...byEntry.values()].map((s) => ({ entryId: s.entryId, title: s.job || 'Deleted entry', detail: '', date: '', job: s.job, supervisor: s }))
-    out.push({ key: 'removed', title: 'No longer in the resume', rows })
+    const rows = [...byEntry.values()].map((s) => ({
+      entryId: s.entryId,
+      title: s.job || "Deleted entry",
+      detail: "",
+      date: "",
+      job: s.job,
+      supervisor: s,
+    }));
+    out.push({ key: "removed", title: "No longer in the resume", rows });
   }
-  return out
-})
+  return out;
+});
 
 function remove(supervisor: Supervisor) {
-  doc.value.supervisors.splice(doc.value.supervisors.indexOf(supervisor), 1)
+  doc.value.supervisors.splice(doc.value.supervisors.indexOf(supervisor), 1);
 }
 </script>
 
 <template>
-  <p v-if="!groups.length" class="empty">Add an entries section (such as work experience) to the resume first.</p>
+  <p v-if="!groups.length" class="empty">
+    Add an entries section (such as work experience) to the resume first.
+  </p>
   <section v-for="group in groups" :key="group.key" class="group">
     <h3 class="group-title">{{ group.title }}</h3>
     <ul class="jobs">
@@ -74,10 +89,21 @@ function remove(supervisor: Supervisor) {
             <span v-if="row.detail" class="detail">{{ row.detail }}</span>
           </div>
           <span class="date">{{ row.date }}</span>
-          <button v-if="row.supervisor" class="icon-btn danger" type="button" title="Remove supervisor" @click="remove(row.supervisor)">
+          <button
+            v-if="row.supervisor"
+            class="icon-btn danger"
+            type="button"
+            title="Remove supervisor"
+            @click="remove(row.supervisor)"
+          >
             ×
           </button>
-          <button v-else class="btn btn-add" type="button" @click="doc.supervisors.push(newSupervisor(row.entryId, row.job))">
+          <button
+            v-else
+            class="btn btn-add"
+            type="button"
+            @click="doc.supervisors.push(newSupervisor(row.entryId, row.job))"
+          >
             + Supervisor
           </button>
         </div>

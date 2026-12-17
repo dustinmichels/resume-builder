@@ -87,7 +87,9 @@ function decorate(v: EditorView): DecorationSet {
     if (kind === "heading") out.push(heading.range(line.from));
     if (kind && body) {
       const shown = touched(line.from, line.to);
-      out.push((shown ? faint : kind === "heading" ? hidden : bullet).range(line.from, line.from + body));
+      out.push(
+        (shown ? faint : kind === "heading" ? hidden : bullet).range(line.from, line.from + body),
+      );
     }
     for (const s of richSpans(line.text.slice(body), line.from + body)) {
       out.push(styled[s.kind].range(s.textFrom, s.textTo));
@@ -212,7 +214,9 @@ const editLink: Command = (v) => {
       // The markup's link address can't hold spaces or ")".
       const url = input.replace(/\s/g, "%20").replace(/\)/g, "%29");
       const [from, to] = link ? [link.from, link.to] : [r.from, r.to];
-      const label = link ? state.sliceDoc(link.textFrom, link.textTo) : state.sliceDoc(r.from, r.to) || url;
+      const label = link
+        ? state.sliceDoc(link.textFrom, link.textTo)
+        : state.sliceDoc(r.from, r.to) || url;
       if (!url && !link) return;
       if (/[\]\n]/.test(label)) throw new Error("Link text can't contain ] or a line break.");
       const insert = url ? `[${label}](${url})` : label;
@@ -305,20 +309,50 @@ defineExpose({
 <template>
   <div class="md-editor">
     <div class="md-toolbar" @mousedown.prevent>
-      <button type="button" class="md-btn" :aria-pressed="active.bold" :title="`Bold (${MOD}B)`" @click="run(toggleStars(2))">
+      <button
+        type="button"
+        class="md-btn"
+        :aria-pressed="active.bold"
+        :title="`Bold (${MOD}B)`"
+        @click="run(toggleStars(2))"
+      >
         <Bold :size="15" />
       </button>
-      <button type="button" class="md-btn" :aria-pressed="active.italic" :title="`Italic (${MOD}I)`" @click="run(toggleStars(1))">
+      <button
+        type="button"
+        class="md-btn"
+        :aria-pressed="active.italic"
+        :title="`Italic (${MOD}I)`"
+        @click="run(toggleStars(1))"
+      >
         <Italic :size="15" />
       </button>
-      <button type="button" class="md-btn" :aria-pressed="active.link" :title="`Link (${MOD}K)`" @click="run(editLink)">
+      <button
+        type="button"
+        class="md-btn"
+        :aria-pressed="active.link"
+        :title="`Link (${MOD}K)`"
+        @click="run(editLink)"
+      >
         <Link :size="15" />
       </button>
       <span class="md-sep" />
-      <button type="button" class="md-btn" :aria-pressed="active.heading" title="Subheading" @click="run(toggleLines('heading'))">
+      <button
+        type="button"
+        class="md-btn"
+        :aria-pressed="active.heading"
+        title="Subheading"
+        @click="run(toggleLines('heading'))"
+      >
         <Heading2 :size="15" />
       </button>
-      <button type="button" class="md-btn" :aria-pressed="active.bullet" title="Bullets" @click="run(toggleLines('bullet'))">
+      <button
+        type="button"
+        class="md-btn"
+        :aria-pressed="active.bullet"
+        title="Bullets"
+        @click="run(toggleLines('bullet'))"
+      >
         <List :size="15" />
       </button>
     </div>

@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import { ImagePlus } from '@lucide/vue'
-import { defineAsyncComponent, shallowRef, useTemplateRef, watch } from 'vue'
-import { useTemplate } from '../composables/useTemplates'
-import { iconStyle } from '../lineIcons'
-import type { LineIcon } from '../types'
+import { ImagePlus } from "@lucide/vue";
+import { defineAsyncComponent, shallowRef, useTemplateRef, watch } from "vue";
+import { useTemplate } from "../composables/useTemplates";
+import { iconStyle } from "../lineIcons";
+import type { LineIcon } from "../types";
 
 // Lazy: the picker pulls in the whole Lucide set (~700 kB), only needed once a picker opens.
-const IconPicker = defineAsyncComponent(() => import('./IconPicker.vue'))
+const IconPicker = defineAsyncComponent(() => import("./IconPicker.vue"));
 
 /** An icon in the sidebar; clicking opens the icon picker, with the template's icons, below it. */
-const { icon = null } = defineProps<{ icon?: LineIcon | null }>()
-const emit = defineEmits<{ pick: [icon: LineIcon | null] }>()
+const { icon = null } = defineProps<{ icon?: LineIcon | null }>();
+const emit = defineEmits<{ pick: [icon: LineIcon | null] }>();
 
-const template = useTemplate()
-const open = shallowRef(false)
-const root = useTemplateRef<HTMLElement>('root')
+const template = useTemplate();
+const open = shallowRef(false);
+const root = useTemplateRef<HTMLElement>("root");
 
 function pick(next: LineIcon | null) {
-  emit('pick', next)
-  open.value = false
+  emit("pick", next);
+  open.value = false;
 }
 
 function onPointerDown(e: PointerEvent) {
-  if (!root.value?.contains(e.target as Node)) open.value = false
+  if (!root.value?.contains(e.target as Node)) open.value = false;
 }
 watch(open, (isOpen, _, onCleanup) => {
-  if (!isOpen) return
-  document.addEventListener('pointerdown', onPointerDown, true)
-  onCleanup(() => document.removeEventListener('pointerdown', onPointerDown, true))
-})
+  if (!isOpen) return;
+  document.addEventListener("pointerdown", onPointerDown, true);
+  onCleanup(() => document.removeEventListener("pointerdown", onPointerDown, true));
+});
 </script>
 
 <template>
