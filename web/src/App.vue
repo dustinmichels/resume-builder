@@ -519,30 +519,15 @@ function promptSettings() {
           />
         </svg>
       </button>
-      <div class="save-group">
-        <button
-          class="save-status"
-          :class="status"
-          type="button"
-          :title="saveError ?? `Changes save automatically. Click to save now (${SAVE_KEYS}).`"
-          @click="save"
-        >
-          {{ STATUS_LABELS[status] }}
-        </button>
-        <button
-          class="sync-files"
-          :class="{ synced }"
-          type="button"
-          :title="
-            synced ??
-            'Save, then write Markdown and PDF copies beside resume.json, each version and each cover letter.'
-          "
-          :disabled="!currentId || syncing"
-          @click="syncFiles"
-        >
-          {{ syncing ? "Syncing…" : synced ? "Files synced" : "Sync files" }}
-        </button>
-      </div>
+      <button
+        class="save-status"
+        :class="status"
+        type="button"
+        :title="saveError ?? `Changes save automatically. Click to save now (${SAVE_KEYS}).`"
+        @click="save"
+      >
+        {{ STATUS_LABELS[status] }}
+      </button>
       <div class="history">
         <button
           class="icon-btn"
@@ -583,6 +568,19 @@ function promptSettings() {
         {{ importWarning.text }}
       </span>
       <div class="actions">
+        <button
+          class="btn btn-quiet sync-files"
+          :class="{ synced }"
+          type="button"
+          :title="
+            synced ??
+            'Save, then write Markdown and PDF copies beside resume.json, each version and each cover letter.'
+          "
+          :disabled="!currentId || syncing"
+          @click="syncFiles"
+        >
+          {{ syncing ? "Syncing…" : synced ? "Files synced" : "Sync files" }}
+        </button>
         <DownloadMenu :items="downloadItems" :busy-label="downloadMenuLabel" />
         <button
           class="btn btn-primary"
@@ -799,13 +797,7 @@ function promptSettings() {
   cursor: default;
 }
 
-.save-group {
-  display: flex;
-  gap: 4px;
-}
-
-.save-status,
-.sync-files {
+.save-status {
   padding: 2px 8px;
   border: 0;
   border-radius: 10px;
@@ -813,10 +805,6 @@ function promptSettings() {
   color: var(--muted);
   font-size: 12px;
   cursor: pointer;
-}
-
-.sync-files:disabled {
-  cursor: default;
 }
 
 .save-status.saved,
