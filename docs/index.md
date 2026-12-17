@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Resume Builder
   text: Write it once. Read right everywhere.
-  tagline: A local resume editor. Edit on the page, see the exact PDF as you type, and check what applicant tracking systems and screen readers will read.
+  tagline: Nice resumes and cover letters, easily
   image:
     src: /app-icon.svg
     alt: Resume Builder app icon
