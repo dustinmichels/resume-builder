@@ -11,9 +11,8 @@ machines (applicant tracking systems, parsers) will read from the PDF.
 - **Backend** (`server/`): Go, standard library only (the Mac app adds [Wails](https://v3.wails.io)). Stores resumes,
   their versions and cover letters, renders them with Typst, extracts the PDF text layer with `pdftotext`, runs
   readability checks, and writes the Word and Markdown exports.
-- **Templates** (`template/resume.typ`, `template/julia.typ`, and their cover letter templates
-  `template/cover-letter.typ`, `template/julia-letter.typ`): Typst. Re-read on every render, so template edits show up
-  live. See [Templates](#templates).
+- **Templates** (`template/resume.typ` and its cover letter template `template/cover-letter.typ`): Typst. Re-read on
+  every render, so template edits show up live. See [Templates](#templates).
 - **Data** (your data folder, `~/resume-builder/` by default): one folder per resume, autosaved from the editor.
   See [Your files](#your-files).
 
@@ -209,14 +208,7 @@ lists, and an optional closing above your name. A paragraph right after another 
 one after a heading or list starts flush. The bottom margin is half the resume's, as in the sample. The body font
 defaults to Libertinus Serif, which Typst bundles.
 
-`template/julia-letter.typ` (Julia) repeats the Julia resume's header at the resume's size: the name centered over a
-gray line of the letter's header lines and the resume's contacts (a header line repeating a contact appears once),
-parted by accent dots, over a hairline with an accent diamond at its middle. The letter's title is a section title
-with a hairline running on to the margin. The body is justified on a letter's measure: paragraphs separated by a gap,
-subheadings bold like entry titles, bullets hung from small accent diamonds, and the closing signed with the name in
-the name's font. The margin is the resume's, but at least 0.8 in. A new letter starts in the resume's font at 10.5 pt.
-
-Both templates read `data.json` as `{basics, style, letter}`. The Word export of a letter follows its template too
+Letter templates read `data.json` as `{basics, style, letter}`. The Word export of a letter follows its template too
 (see [Downloads](#downloads)).
 
 Letters autosave with the resume and are clickable on the page (Enter in a paragraph starts the next one). Their
@@ -230,49 +222,19 @@ Each resume picks its template on the **Style** tab (saved as `style.template`; 
 that resume uses it: the preview, the PDF download, Sync files and saved versions. Its cover letters use its letter
 template (see [Cover letters](#cover-letters)), styled by the resume.
 
-| Template | File                  | Letter                       | Icons                                    |
-| -------- | --------------------- | ---------------------------- | ---------------------------------------- |
-| Classic  | `template/resume.typ` | `template/cover-letter.typ`  | Lucide, beside column lines              |
-| Julia    | `template/julia.typ`  | `template/julia-letter.typ`  | `template/icons/julia/`, beside entries, column lines and a section legend |
+| Template     | File                  | Letter                      | Icons                       |
+| ------------ | --------------------- | --------------------------- | --------------------------- |
+| Classic      | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
 
-**Julia** follows `samples/julia/Res.6.3.26-agfocus-icon2.pdf`: the name centered over a gray line of headline parts
-and contacts, section titles in the accent color, and entries as an organization line (the entry's subtitle in small
-capitals, then location and date), a bold title followed by the entry's icons, then each bullet as an indented
-paragraph. The small capitals are drawn from capitals, so every font has them, and parsers read them as capitals. Text
-after ` - ` in a title is set light (a lab or department). Its extra controls show only while it is selected:
-
-- **Icons** on each entry (sidebar entry card, or the image button on a title's page editor), drawn after the title,
-  or after the organization line when the entry has no title.
-- **Legend** on an entries section: lines with icons, printed in bold after the section title, each line in its icon's
-  color by default; the swatch beside a legend line's icon on the Content tab changes it (stored as the line icon's
-  `color`, reset when you pick another icon).
-  No panel behind it by default, as in the sample; under the legend's lines, tick **Background → Show** to pick one,
-  stored as `"fill": "#rrggbb"` on the section's `legend` (remove the key for none). **Border → Show** adds a rounded
-  border, with or without the background, stored as `"border": "#rrggbb"` (Word draws it with square corners). Each
-  section's legend has its own.
-- **Compact** on an entries section: each entry runs on one line (organization, location, title, date, then the
-  bullets in smaller type), as in the sample's education.
-- **Bracket** on an entries section: one thin gray bracket in the gutter beside the section's entries, from the first
-  line to the last, continued on the next page when the section breaks (stored as `"brackets": true` on the section).
-  Drawn outside the text's bounds, so it moves no text and keeps the page count; the Word export leaves it out.
-- Columns sections run each column's lines together, each line's icon after it (the sample's interests).
-
-The leader, bullet and paragraph-marker styles and ALL-CAPS titles are Classic's and are hidden for Julia.
-
-**Fonts.** The sample's fonts are commercial (Houschka Pro, Adrianna Demibold, Ainslie Sans), so Julia uses free
-stand-ins bundled in `template/fonts/`: the style's font for the body (Quicksand, after Houschka Pro, for Julia's
-resume, at 8.8 pt to keep one page), and Source Sans 3 (the sample's Source Sans Pro, standing in for Adrianna too) for
-the name, section titles and bold text. Quicksand has no italics, so the italic dates and places print upright. Every
-template finds the fonts in `template/fonts/` as if installed (Typst's `--font-path`), and both are offered on the
-Style tab; drop another `.ttf`/`.otf` there to use it (only fonts whose license allows copying them, as these SIL Open
-Font License ones do, with their `OFL.txt`). The Word export names the font but doesn't embed it, so Word on a computer
-without it substitutes another, and draws Julia's light and medium weights in the font's regular weight.
+**Fonts.** Every template finds the fonts in `template/fonts/` as if installed (Typst's `--font-path`), and they are
+offered on the Style tab; drop another `.ttf`/`.otf` there to use it (only fonts whose license allows copying them, as
+the bundled SIL Open Font License ones do, with their `OFL.txt`). The Word export names the font but doesn't embed it,
+so Word on a computer without it substitutes another.
 
 A template's icon set is a folder `template/icons/<set>/` of SVGs plus `icons.json`, listing them in picker order:
 `{"file", "name", "color"}`, where `color` is the legend label color. Add an SVG and a line to `icons.json` and it is
-offered on the next picker load, no restart needed. Julia's set holds the icons from
-`samples/julia/iconsfor resume.ai`, cropped one per file (the design/branding triangle is redrawn from the resume PDF;
-the last artboard's color studies are left out). Templates are registered in `server/templates.go`.
+offered on the next picker load, no restart needed. Templates are registered in `server/templates.go`; a template kept
+out of the repository registers itself from its own Go file (see `docs/developers/templates.md`).
 
 ## Readable by people and machines
 
@@ -323,11 +285,7 @@ where to save the file.
 - **PDF**: the Typst render you see in the preview.
 - **Word** (`.docx`): the same content and style in the resume's template layout (its letters' in their template's),
   built from native Word features so it stays editable and parser-friendly: bullets are list formatting, dot leaders
-  are tab leaders, capitals are the caps effect, Julia's small capitals Word's small caps. Column sections stack
-  vertically instead of using tables. Julia's icons are pictures marked decorative, so screen readers skip them: SVG,
-  with a PNG copy (drawn by Typst at export) for programs that can't show SVG, such as Google Docs. A legend shares
-  its section title's line through a style separator, so the heading holds only the title. Julia's line spacing is
-  exact, matching the PDF's, so a substituted font changes only how lines wrap, not their height.
+  are tab leaders, capitals are the caps effect. Column sections stack vertically instead of using tables.
 - **Markdown** (`.md`): inline `**bold**`/`*italic*`/links kept as written, everything else escaped. The
   preview's **Markdown** tab shows it rendered or as source, updating as you type.
 - **Text** and **JSON**: the PDF text layer and the resume as saved, style and template included (for a letter, its
@@ -380,5 +338,5 @@ the sidebar, an icon on the page, or the image button on a line's page editor, t
 picks the first match); a template with its own icon set lists those first. The icon's SVG is stored with the column
 (`icons`, parallel to `lines`), so the template needs no icon set. Icons are drawn as decorations: left out of the
 text layer, the screen-reader tags, the Markdown export and the attached JSON, and marked decorative in the Word
-export. Entry icons and legends (Julia) are stored the same way, as `icons` on the entry and `legend: {lines, icons}`
-on the section.
+export. Entry icons and legends (templates with those features) are stored the same way, as `icons` on the entry and
+`legend: {lines, icons}` on the section.

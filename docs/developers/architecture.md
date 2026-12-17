@@ -38,7 +38,7 @@ Two kinds of checks run separately so they never hold up a render: screen-reader
 | `render.go`                   | Running Typst                                                                |
 | `fields.go`                   | Field markers → click-to-edit boxes                                           |
 | `checks.go`, `a11y.go`, `dates.go`, `links.go` | The readability checks                                      |
-| `docx.go`, `docx_julia.go`, `letter_export.go`  | Word export                                                |
+| `docx.go`, `letter_export.go`                   | Word export                                                |
 | `markdown.go`, `rich.go`      | Markdown export, inline formatting                                           |
 | `sync.go`                     | Sync files                                                                   |
 | `templates.go`                | Template registry and icon sets                                              |

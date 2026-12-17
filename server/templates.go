@@ -6,8 +6,13 @@ package main
 //
 //	template/<file>.typ, <letter>.typ
 //	template/icons/<set>/icons.json, *.svg
+//
+// Classic is built in. A local template, kept out of the repository (list its
+// files in .git/info/exclude), adds itself to localTemplates from an init()
+// in its own server/*.go file, with its presets and Word export.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -21,14 +26,42 @@ type TemplateInfo struct {
 	ID   string `json:"id"` // "" = classic
 	Name string `json:"name"`
 	// Features are what the template draws beyond the common schema:
-	// markers | uppercaseTitles | entryIcons | legend | compactEntries | entryBrackets.
+	// markers | uppercaseTitles | entryIcons | legend | compactEntries |
+	// entryBrackets | letterInResumeFont.
 	Features []string `json:"features"`
 	// Icons are the template's icon set, [] for none.
 	Icons []LineIcon `json:"icons"`
+	// Presets are named looks the editor's gallery offers after Classic's.
+	Presets []Preset `json:"presets,omitempty"`
 
 	file    string // beside the -template file
 	letter  string // the cover letter template, beside the -template file
 	iconSet string // icons/<iconSet> beside the -template file; "" for none
+	// Word export in the template's layout; nil writes Classic's.
+	docxResume func(context.Context, Doc) ([]byte, error)
+	docxLetter func(LetterDoc) ([]byte, error)
+}
+
+// Preset is a named look: a template and every style setting, as the editor
+// stores them in a document's style.
+type Preset struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Style       json.RawMessage `json:"style"`
+}
+
+// localTemplates are the templates kept out of the repository; see above.
+var localTemplates []TemplateInfo
+
+// localTemplate returns the local template with the given id, or the zero
+// TemplateInfo.
+func localTemplate(id string) TemplateInfo {
+	for _, t := range localTemplates {
+		if t.ID == id {
+			return t
+		}
+	}
+	return TemplateInfo{}
 }
 
 // LineIcon is an icon drawn beside text; Color is a legend label's beside it.
@@ -40,11 +73,10 @@ type LineIcon struct {
 
 // templates lists the resume templates, classic first.
 func (s *server) templates() []TemplateInfo {
-	return []TemplateInfo{
+	return append([]TemplateInfo{
 		{ID: "", Name: "Classic", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
 		{ID: "classic-bike", Name: "Classic Bike", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
-		{ID: "julia", Name: "Julia", Features: []string{"entryIcons", "legend", "compactEntries", "entryBrackets"}, file: "julia.typ", letter: "julia-letter.typ", iconSet: "julia"},
-	}
+	}, localTemplates...)
 }
 
 // templateFile returns the path of the resume template with the given id

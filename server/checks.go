@@ -38,8 +38,8 @@ type DocSection struct {
 	Items           []DocItem   `json:"items"`
 	Variant         string      `json:"variant"`
 	Columns         []DocColumn `json:"columns"`
-	Compact         bool        `json:"compact"` // Julia: each entry on one line
-	Legend          *DocLegend  `json:"legend"`  // Julia: labelled icons after the title
+	Compact         bool        `json:"compact"` // compactEntries templates: each entry on one line
+	Legend          *DocLegend  `json:"legend"`  // legend templates: labelled icons after the title
 }
 
 type DocItem struct {
@@ -51,14 +51,14 @@ type DocItem struct {
 	Location string      `json:"location"`
 	Text     string      `json:"text"`
 	Bullets  []string    `json:"bullets"`
-	Icons    []*LineIcon `json:"icons"` // Julia: after the title
+	Icons    []*LineIcon `json:"icons"` // entryIcons templates: after the title
 }
 
 type DocColumn struct {
 	Hidden bool        `json:"hidden"`
 	Title  string      `json:"title"`
 	Lines  []string    `json:"lines"`
-	Icons  []*LineIcon `json:"icons"` // Julia: the icon after each line, nil for none
+	Icons  []*LineIcon `json:"icons"` // entryIcons templates: the icon after each line, nil for none
 }
 
 // DocLegend is a section's legend: lines with an optional icon beside each

@@ -43,8 +43,8 @@ Characters like `#`, `$` and `@` are printed as typed; there's nothing to escape
 
 Column lines can carry an icon, hung in the margin to the left of the line. Click the image button beside a line in the
 sidebar, an icon on the page, or the image button in the page editor, then search
-[Lucide's icon set](https://lucide.dev/icons) (<kbd>Enter</kbd> picks the first match). A template with its own icons,
-like [Julia](./templates#julia), lists those first.
+[Lucide's icon set](https://lucide.dev/icons) (<kbd>Enter</kbd> picks the first match). A template with its own icons
+lists those first.
 
 Icons are decorations: they never appear in the PDF's text layer, the screen-reader tags or the Markdown export, and
 they're marked decorative in Word.

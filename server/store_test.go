@@ -231,7 +231,7 @@ func TestImportResume(t *testing.T) {
 	for _, c := range []struct{ style, template, accent string }{
 		{``, "", `"#7a1a4a"`},              // no style: Classic
 		{`,"style":null`, "", `"#7a1a4a"`}, // the same
-		{`,"style":{"template":"julia","accent":"#123456"}`, "julia", `"#123456"`}, // some settings
+		{`,"style":{"template":"classic-bike","accent":"#123456"}`, "classic-bike", `"#123456"`}, // some settings
 	} {
 		var doc struct {
 			Basics struct{ Name string }

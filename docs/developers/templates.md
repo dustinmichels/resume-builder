@@ -3,10 +3,9 @@
 Templates are [Typst](https://typst.app) files in `template/`. The server re-reads them on every render, so with
 `mise run dev` running, saving a template updates the preview in the editor.
 
-| Template | Resume                | Letter                       | Icons                                                         |
-| -------- | --------------------- | ---------------------------- | ------------------------------------------------------------- |
-| Classic  | `template/resume.typ` | `template/cover-letter.typ`  | Lucide, beside column lines                                   |
-| Julia    | `template/julia.typ`  | `template/julia-letter.typ`  | `template/icons/julia/`, beside entries, column lines and a legend |
+| Template | Resume                | Letter                      | Icons                       |
+| -------- | --------------------- | --------------------------- | --------------------------- |
+| Classic  | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
 
 ## What a template reads
 
@@ -21,13 +20,25 @@ See [Content format](./content-format) for the schema.
 
 ## Registering a template
 
-Templates are listed in `server/templates.go`:
+The built-in templates are listed in `server/templates.go`. A template you keep out of the repository (a personal
+one, say) registers itself from an `init()` in its own Go file in `server/`, with its gallery presets and, optionally,
+its own Word export:
 
 ```go
-{ID: "julia", Name: "Julia",
-  Features: []string{"entryIcons", "legend", "compactEntries", "entryBrackets"},
-  file: "julia.typ", letter: "julia-letter.typ", iconSet: "julia"},
+func init() {
+	localTemplates = append(localTemplates, TemplateInfo{
+		ID: "mine", Name: "Mine",
+		Features: []string{"entryIcons", "legend"},
+		Presets: []Preset{{Name: "Mine", Description: "…",
+			Style: json.RawMessage(`{"template":"mine","accent":"#2f5d7c","font":"Source Sans 3","fontSize":9,"margin":0.5,"leader":"none","bullet":"none","paragraphMarker":"none"}`)}},
+		file: "mine.typ", letter: "mine-letter.typ", iconSet: "mine",
+		docxResume: docxMineResume, docxLetter: docxMineLetter, // nil writes Classic's layout
+	})
+}
 ```
+
+List its files (the Go file and its tests, the `.typ` files, `template/icons/<set>/`) in `.git/info/exclude` so git
+ignores them without naming them in the repository.
 
 `Features` tell the editor which extra controls to show:
 
@@ -39,6 +50,7 @@ Templates are listed in `server/templates.go`:
 | `legend`          | A legend on entries sections                                   |
 | `compactEntries`  | Compact entries sections                                       |
 | `entryBrackets`   | A bracket beside an entries section                            |
+| `letterInResumeFont` | New cover letters start in the resume's font at 10.5 pt     |
 
 A resume picks its template by `style.template` (the id; empty for Classic).
 

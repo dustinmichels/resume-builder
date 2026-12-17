@@ -19,6 +19,8 @@
   contains the search, opened; a matching section heading shows everything in that section. Esc clears it.
 - **Sync files writes Word and PDF copies into `out/` folders**: the resume's in `out/`, its letters' in
   `cover-letters/out/`, and the same inside each version; `resume.md` stays beside `resume.json`.
+- **Personal templates can stay out of the repository**: a template registers itself from its own Go file, with its
+  gallery presets and Word export, so it lives only in your local copy.
 
 ## 2026-12-15
 

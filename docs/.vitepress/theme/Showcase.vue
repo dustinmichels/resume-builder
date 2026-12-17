@@ -24,13 +24,6 @@ const rows = [
     link: '/guide/checks',
   },
   {
-    shot: 'julia',
-    eyebrow: 'Templates',
-    title: 'One resume, more than one look',
-    text: 'Switch between Classic and Julia without retyping anything. Julia adds entry icons, a color-coded legend, compact sections and brackets. Pick your accent, font, size and margins.',
-    link: '/guide/templates',
-  },
-  {
     shot: 'cover-letter',
     eyebrow: 'Cover letters',
     title: 'Letters that match the resume',

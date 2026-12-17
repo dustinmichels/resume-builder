@@ -6,10 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
-	"image/png"
 	"io"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -111,10 +109,10 @@ func docxParts(t *testing.T, b []byte) map[string]string {
 }
 
 func TestDocxResume(t *testing.T) {
-	for _, template := range []string{"", "julia"} {
-		t.Run("template="+template, func(t *testing.T) {
+	for _, template := range (&server{}).templates() {
+		t.Run("template="+template.ID, func(t *testing.T) {
 			doc := parseDoc(t, exportDoc)
-			doc.Style.Template = template
+			doc.Style.Template = template.ID
 			b, err := docxResume(context.Background(), doc)
 			if err != nil {
 				t.Fatal(err)
@@ -137,59 +135,6 @@ func TestDocxResume(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// Julia's icons are pictures: each placed one resolves to an SVG and a PNG
-// copy in the file, stored once however often it is placed.
-func TestDocxJuliaIcons(t *testing.T) {
-	icon := func(color string) string {
-		return `{"name": "Dot", "color": "#d36c1c", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\" fill=\"` + color + `\"/></svg>"}`
-	}
-	doc := parseDoc(t, `{"basics": {"name": "Ada", "headline": [], "contacts": []},
-		"sections": [{"kind": "entries", "title": "Work", "legend": {"lines": ["Food", "Plain"], "icons": [`+icon("#d36c1c")+`, null]},
-			"items": [{"type": "entry", "title": "Baker", "subtitle": "Acme", "bullets": ["Baked"], "icons": [`+icon("#d36c1c")+`, `+icon("currentColor")+`]}]},
-			{"kind": "columns", "title": "Interests", "columns": [{"title": "", "lines": ["Biking", "Soccer"], "icons": [null, `+icon("currentColor")+`]}]}],
-		"style": {"accent": "#7a1a4a", "font": "Quicksand", "fontSize": 9, "margin": 0.5, "template": "julia"}}`)
-	b, err := docxResume(context.Background(), doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parts := docxParts(t, b)
-	body, rels := parts["word/document.xml"], parts["word/_rels/document.xml.rels"]
-
-	if n := strings.Count(body, "<w:drawing>"); n != 4 {
-		t.Errorf("%d icons placed, want 4", n)
-	}
-	media := 0
-	for name := range parts {
-		if strings.HasPrefix(name, "word/media/") {
-			media++
-		}
-	}
-	if media != 4 { // two distinct icons, an SVG and a PNG each
-		t.Errorf("%d media files, want 4", media)
-	}
-	if !strings.Contains(parts["word/media/icon2.svg"], `fill="#7A1A4A"`) {
-		t.Errorf("currentColor not drawn in the accent:\n%s", parts["word/media/icon2.svg"])
-	}
-	for _, m := range regexp.MustCompile(`r:embed="(rId[PS]\d+)"`).FindAllStringSubmatch(body, -1) {
-		target := regexp.MustCompile(`Id="` + m[1] + `" [^>]*Target="([^"]+)"`).FindStringSubmatch(rels)
-		if target == nil {
-			t.Fatalf("no relationship %s", m[1])
-		}
-		data, ok := parts["word/"+target[1]]
-		if !ok {
-			t.Fatalf("%s targets missing %s", m[1], target[1])
-		}
-		if strings.HasSuffix(target[1], ".png") {
-			if _, err := png.Decode(strings.NewReader(data)); err != nil {
-				t.Errorf("%s: %v", target[1], err)
-			}
-		}
-	}
-	if text := docxText(t, body); !strings.Contains(text, "Food") || !strings.Contains(text, "Biking") || !strings.Contains(text, "Soccer") {
-		t.Errorf("document text:\n%s", text)
 	}
 }
 

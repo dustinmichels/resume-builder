@@ -41,7 +41,7 @@ A resume is one `resume.json`. The schema lives in `web/src/types.ts` and is mir
 | `kind`    | Fields                                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------------------- |
 | `text`    | `paragraphs: string[]`                                                                                   |
-| `entries` | `items` of entries (`title`, `date`, `subtitle`, `location`, `bullets`, `icons?`) and labels (`text`); `uppercaseTitles`; Julia's `compact?`, `brackets?`, `legend?` |
+| `entries` | `items` of entries (`title`, `date`, `subtitle`, `location`, `bullets`, `icons?`) and labels (`text`); `uppercaseTitles`; `compact?`, `brackets?`, `legend?` (templates with those features) |
 | `columns` | `variant`: `table` (one heading) or `sections` (side by side, each its own heading); `columns` of `{title, lines, icons?, width?}` |
 
 `hidden: true` on a section, entry, label or column leaves it in the file and the editor but off the page and out of
@@ -65,7 +65,7 @@ links.
 ## Icons
 
 An icon is `{ "name", "svg", "color"? }`: the SVG markup itself, so a template draws it without needing an icon set.
-Column lines carry `icons`, parallel to `lines` (`null` for none); entries carry `icons` in order; a Julia legend is
+Column lines carry `icons`, parallel to `lines` (`null` for none); entries carry `icons` in order; a legend is
 `legend: { lines, icons, fill?, border? }`. `color` is a legend label's color, from the template's icon set.
 
 ## Cover letters

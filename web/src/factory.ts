@@ -1,4 +1,5 @@
 import { toRaw } from "vue";
+import { hasFeature, templateOf } from "./composables/useTemplates";
 import type {
   Column,
   Contact,
@@ -201,8 +202,8 @@ const heading = (text: string): LetterBlock => ({ id: newId("b"), kind: "heading
 /**
  * A new letter for the resume, headed by its last headline part (often the
  * location), laid out like samples/cover-letter with placeholder text to replace.
- * Its body font is Libertinus Serif, as in the sample, except on the Julia
- * template, whose letters start in the resume's font, as on the resume.
+ * Its body font is Libertinus Serif, as in the sample, except on templates
+ * with the letterInResumeFont feature, whose letters start in the resume's font.
  */
 export function newCoverLetter(resume: ResumeDoc): CoverLetter {
   const last = resume.basics.headline.filter((h) => h.trim()).at(-1);
@@ -219,7 +220,7 @@ export function newCoverLetter(resume: ResumeDoc): CoverLetter {
     ],
     closing: "Sincerely,",
     style:
-      resume.style.template === "julia"
+      hasFeature(templateOf(resume.style), "letterInResumeFont")
         ? { font: resume.style.font, fontSize: 10.5 }
         : { font: "Libertinus Serif", fontSize: 12 },
   };

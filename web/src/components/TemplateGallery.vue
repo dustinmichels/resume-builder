@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, watch } from "vue";
 import { api } from "../api";
-import type { ResumeDoc, Style } from "../types";
+import { useTemplates } from "../composables/useTemplates";
+import type { Preset, ResumeDoc, Style } from "../types";
 
-/** A named look: a template and every style setting, applied all at once. */
-interface Preset {
-  name: string;
-  description: string;
-  style: Style;
-}
-
-const PRESETS: Preset[] = [
+const BUILT_IN: Preset[] = [
   {
     name: "Classic",
     description: "Helvetica Neue, plum accent, dotted leaders and diamond bullets.",
@@ -67,20 +61,6 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    name: "Julia",
-    description: "Quicksand with Source Sans headings, gray accent, entry icons and legends.",
-    style: {
-      template: "julia",
-      accent: "#9c9a9b",
-      font: "Quicksand",
-      fontSize: 8.8,
-      margin: 0.4,
-      leader: "none",
-      bullet: "none",
-      paragraphMarker: "none",
-    },
-  },
-  {
     name: "Navy Serif",
     description: "Georgia, navy accent, roomy margins and disc bullets.",
     style: {
@@ -132,24 +112,14 @@ const PRESETS: Preset[] = [
       paragraphMarker: "chevron",
     },
   },
-  {
-    name: "Julia Blue",
-    description: "The Julia layout in Source Sans 3 with a slate-blue accent.",
-    style: {
-      template: "julia",
-      accent: "#2f5d7c",
-      font: "Source Sans 3",
-      fontSize: 9,
-      margin: 0.45,
-      leader: "none",
-      bullet: "none",
-      paragraphMarker: "none",
-    },
-  },
 ];
 
 const style = defineModel<Style>({ required: true });
 const props = defineProps<{ doc: ResumeDoc }>();
+
+// Then any local templates' own presets.
+const templates = useTemplates();
+const presets = computed(() => [...BUILT_IN, ...templates.value.flatMap((t) => t.presets ?? [])]);
 
 const KEYS = [
   "template",
@@ -162,7 +132,7 @@ const KEYS = [
   "paragraphMarker",
 ] as const;
 const active = computed(() =>
-  PRESETS.find((p) => KEYS.every((k) => (p.style[k] ?? "") === (style.value[k] ?? ""))),
+  presets.value.find((p) => KEYS.every((k) => (p.style[k] ?? "") === (style.value[k] ?? ""))),
 );
 
 function apply(p: Preset) {
@@ -178,7 +148,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 function draw() {
   abort?.abort();
   const ctrl = (abort = new AbortController());
-  for (const p of PRESETS) {
+  for (const p of presets.value) {
     api.thumbnail(JSON.stringify({ ...props.doc, style: p.style }), ctrl.signal).then(
       (svg) => {
         if (ctrl.signal.aborted) return;
@@ -203,6 +173,8 @@ watch(
   },
   { immediate: true },
 );
+// The template list loads after the first draw; local templates' presets need thumbnails too.
+watch(presets, draw);
 
 onUnmounted(() => {
   clearTimeout(timer);
@@ -214,7 +186,7 @@ onUnmounted(() => {
 <template>
   <div class="gallery">
     <button
-      v-for="p in PRESETS"
+      v-for="p in presets"
       :key="p.name"
       type="button"
       class="card"

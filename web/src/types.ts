@@ -162,7 +162,7 @@ export type LetterBlockKind = LetterBlock["kind"];
  * blocks; ids aren't saved) in its resume's folder.
  * The name at the top, accent color, heading font and margin come from the
  * resume; its template's letter template renders it (template/cover-letter.typ
- * for Classic, template/julia-letter.typ for Julia). Paragraphs, bullets and
+ * for Classic). Paragraphs, bullets and
  * header lines accept inline markup; the other fields are plain text.
  */
 export interface CoverLetter {
@@ -315,7 +315,16 @@ export type TemplateFeature =
   | "entryIcons"
   | "legend"
   | "compactEntries"
-  | "entryBrackets";
+  | "entryBrackets"
+  /** New cover letters start in the resume's font, not Libertinus Serif. */
+  | "letterInResumeFont";
+
+/** A named look: a template and every style setting, applied all at once. */
+export interface Preset {
+  name: string;
+  description: string;
+  style: Style;
+}
 
 /** A resume template; GET /api/templates lists them, classic first. */
 export interface TemplateInfo {
@@ -326,6 +335,8 @@ export interface TemplateInfo {
   features: TemplateFeature[];
   /** The template's own icon set; [] for none. */
   icons: LineIcon[];
+  /** Gallery presets on the template (local templates); missing for none. */
+  presets?: Preset[];
 }
 
 /** A saved resume or cover letter; `id` is its file or folder name and display name. */

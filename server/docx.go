@@ -15,7 +15,7 @@ import (
 // features, so the text stays clean for parsers: bullets are list numbering,
 // dot leaders are tab leaders, capitals are the caps font effect. Columns stack
 // vertically (no tables) to keep each column's words together. This file
-// writes the classic template's layout; docx_julia.go the Julia template's.
+// writes the classic template's layout; a local template may write its own.
 
 const (
 	docxInk   = "373737" // luma(55) in the template
@@ -60,8 +60,8 @@ type runProps struct {
 
 // docxResume writes the resume as Word in its template's layout.
 func docxResume(ctx context.Context, doc Doc) ([]byte, error) {
-	if doc.Style.Template == "julia" {
-		return docxJuliaResume(ctx, doc)
+	if t := localTemplate(doc.Style.Template); t.docxResume != nil {
+		return t.docxResume(ctx, doc)
 	}
 	d := newDocxWriter(*doc.Style)
 	d.document(doc)

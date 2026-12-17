@@ -17,7 +17,6 @@ they export the letter instead. In the Mac app each one asks where to save the f
 
 The `.docx` isn't a picture of the PDF. Bullets are list formatting, dot leaders are tab leaders, capitals are the caps
 effect, and columns stack vertically instead of hiding in tables, so recruiters can edit it and parsers can read it.
-Julia's icons are pictures marked decorative, with a PNG copy for programs that can't show SVG, such as Google Docs.
 
 ## Importing
 

@@ -3,7 +3,7 @@
 The **Cover letters** tab holds any number of letters for the open resume. Name each after the job it's for. While that
 tab shows a letter, the preview, checks, downloads and undo all follow the letter; every other tab shows the resume.
 
-![A cover letter in the Julia design, with the same header as its resume](/screenshots/cover-letter.webp)
+![A cover letter on the Cover letters tab, beside its rendered page](/screenshots/cover-letter.webp)
 
 ## Matches the resume
 
@@ -16,7 +16,6 @@ A letter renders with its resume's letter template, so the two always match:
 | Resume template | Letter design                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Classic         | Your name top right in the accent color, lines of your choice beneath it, then a heading with the resume's section square. Body in Libertinus Serif. |
-| Julia           | The resume's header repeated: name over your header lines and contacts, a hairline with an accent diamond. Justified body, bullets hung from accent diamonds, closing signed in the name's font. |
 
 ## Writing one
 

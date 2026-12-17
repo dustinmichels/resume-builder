@@ -41,7 +41,7 @@ const features = [
   {
     icon: Palette,
     title: 'Templates & style',
-    text: 'Classic and Julia templates, your accent color, fonts, margins, and icons beside lines and entries.',
+    text: 'Ready-made looks, your accent color, fonts, margins, and icons beside lines.',
     link: '/guide/templates',
   },
   {
