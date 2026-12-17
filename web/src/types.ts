@@ -187,7 +187,7 @@ export interface LetterDoc {
 /** A document the preview renders and edits in place. */
 export type PageDoc = ResumeDoc | LetterDoc;
 
-// Side documents: kept in the resume's folder, never printed or exported.
+// Shared documents: kept in the data folder for every resume, never printed or exported.
 
 /**
  * profile.json in the data folder (the Profile page), shared by every resume:
@@ -198,6 +198,8 @@ export interface ContactInfo {
   firstName: string;
   lastName: string;
   pronouns: string;
+  /** YYYY-MM-DD, or '' */
+  dateOfBirth: string;
   email: string;
   phone: string;
   /** Street lines, one per line. */
@@ -229,19 +231,16 @@ export interface ContactInfo {
   notes: string;
 }
 
-/** The supervisor at one job. */
-export interface Supervisor {
-  /** The resume Entry this belongs to. */
-  entryId: string;
-  /**
-   * The entry's title and organization as last seen, so the file reads on its
-   * own and a supervisor whose entry was deleted still says which job it was.
-   */
-  job: string;
-  /** The employer's website, for forms that ask for it. */
-  companyWebsite: string;
+/** A reference: a supervisor, professor or other person who can vouch for you. */
+export interface Reference {
   name: string;
   position: string;
+  /** Where you worked or studied with them, e.g. "Data scientist, AFRY"; free text. */
+  organization: string;
+  /** How you know them and what you did together. */
+  relationship: string;
+  /** The employer's website, for forms that ask for it. */
+  companyWebsite: string;
   email: string;
   phone: string;
   /** Street lines, one per line. */
@@ -250,13 +249,13 @@ export interface Supervisor {
   region: string;
   postalCode: string;
   country: string;
-  /** Whether the employer may contact this supervisor. */
+  /** Whether an employer may contact them. */
   canContact: boolean;
 }
 
-/** supervisors.json */
-export interface SupervisorsDoc {
-  supervisors: Supervisor[];
+/** references.json in the data folder (the References page), shared by every resume. */
+export interface ReferencesDoc {
+  references: Reference[];
 }
 
 export interface Check {

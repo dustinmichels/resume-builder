@@ -16,21 +16,27 @@ import DownloadMenu, { type DownloadItem } from "./components/DownloadMenu.vue";
 import MarkdownEditor from "./components/MarkdownEditor.vue";
 import PreviewPane from "./components/PreviewPane.vue";
 import ProfileEditor from "./components/ProfileEditor.vue";
-import PromptDialog, { type PromptRequest } from "./components/PromptDialog.vue";
+import PromptDialog, {
+  type PromptRequest,
+} from "./components/PromptDialog.vue";
 import ResumeMenu from "./components/ResumeMenu.vue";
 import SectionsEditor from "./components/SectionsEditor.vue";
 import SetupScreen from "./components/SetupScreen.vue";
 import StyleEditor from "./components/StyleEditor.vue";
 import TemplateGallery from "./components/TemplateGallery.vue";
-import SupervisorsEditor from "./components/SupervisorsEditor.vue";
+import ReferencesEditor from "./components/ReferencesEditor.vue";
 import TranscriptsPage from "./components/TranscriptsPage.vue";
 import VersionsPanel from "./components/VersionsPanel.vue";
 import { useCoverLetters } from "./composables/useCoverLetters";
 import { useLibrary } from "./composables/useLibrary";
 import { useChecks } from "./composables/useChecks";
-import { DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS, usePreview } from "./composables/usePreview";
+import {
+  DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS,
+  usePreview,
+} from "./composables/usePreview";
 import { provideTemplate } from "./composables/useTemplates";
 import { useUndoHistory } from "./composables/useUndoHistory";
+import { jobLabel } from "./format";
 import { provideReveal } from "./reveal";
 import { matches, normalize, provideSearch } from "./search";
 import type { LetterDoc } from "./types";
@@ -53,7 +59,7 @@ const { settings, resumes, currentId, error: libraryError } = library;
 const {
   doc,
   profile,
-  supervisors,
+  references,
   letter,
   letterId,
   status,
@@ -74,14 +80,23 @@ const PANELS = {
   content: "Content",
   style: "Style",
   letters: "Cover letters",
-  supervisors: "Supervisors",
   versions: "Versions",
 } as const;
 const panel = shallowRef<keyof typeof PANELS>("content");
-/** The Profile or Transcripts page, shared by every resume, or the open resume's editor and preview. */
-const page = shallowRef<"resume" | "profile" | "transcripts">("resume");
+type SharedPage = "profile" | "references" | "transcripts";
+/** A page shared by every resume, or the open resume's editor and preview. */
+const page = shallowRef<"resume" | SharedPage>("resume");
 const onProfile = computed(() => page.value === "profile");
-const togglePage = (p: "profile" | "transcripts") => (page.value = page.value === p ? "resume" : p);
+const togglePage = (p: SharedPage) =>
+  (page.value = page.value === p ? "resume" : p);
+/** The open resume's jobs and studies, suggested for where a reference knows you from. */
+const referencePlaces = computed(() =>
+  (doc.value?.sections ?? []).flatMap((s) =>
+    s.kind === "entries"
+      ? s.items.flatMap((i) => (i.type === "entry" ? [jobLabel(i)] : []))
+      : [],
+  ),
+);
 
 /** The open letter with its resume's name and style, while the Cover letters tab shows it. */
 const letterDoc = computed<LetterDoc | null>(() =>
@@ -91,7 +106,7 @@ const letterDoc = computed<LetterDoc | null>(() =>
 );
 /** The page preview, downloads and undo follow the letter while it is shown, else the resume. */
 const onLetter = computed(() => letterDoc.value !== null);
-const pick = <T>(forResume: Readonly<Ref<T>>, forLetter: Readonly<Ref<T>>) =>
+const pick = <T,>(forResume: Readonly<Ref<T>>, forLetter: Readonly<Ref<T>>) =>
   computed(() => (onLetter.value ? forLetter.value : forResume.value));
 
 const resumePreview = usePreview("resume", doc);
@@ -112,15 +127,18 @@ const linkError = pick(resumeLinks.error, letterLinks.error);
 const resumeHistory = useUndoHistory(doc);
 const letterHistory = useUndoHistory(letter);
 const profileHistory = useUndoHistory(profile);
+const referencesHistory = useUndoHistory(references);
 // Transcripts have nothing to undo; the hidden resume mustn't change behind them.
 const history = computed(() =>
   page.value === "transcripts"
     ? null
     : onProfile.value
       ? profileHistory
-      : onLetter.value
-        ? letterHistory
-        : resumeHistory,
+      : page.value === "references"
+        ? referencesHistory
+        : onLetter.value
+          ? letterHistory
+          : resumeHistory,
 );
 const canUndo = computed(() => !!history.value?.canUndo.value);
 const canRedo = computed(() => !!history.value?.canRedo.value);
@@ -163,7 +181,9 @@ const STATUS_LABELS = {
 
 const fileBase = computed(() => {
   const name = doc.value?.basics.name || "Resume";
-  return onLetter.value ? `${name} - Cover Letter - ${letterId.value}` : `${name} - Resume`;
+  return onLetter.value
+    ? `${name} - Cover Letter - ${letterId.value}`
+    : `${name} - Resume`;
 });
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -180,7 +200,8 @@ const REVEAL_LABEL = IS_MAC ? "Open in Finder" : "Open folder";
 function onUndoKey(e: KeyboardEvent) {
   if (e.isComposing || e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
   const key = e.key.toLowerCase();
-  const isRedo = (key === "z" && e.shiftKey) || (key === "y" && !IS_MAC && !e.shiftKey);
+  const isRedo =
+    (key === "z" && e.shiftKey) || (key === "y" && !IS_MAC && !e.shiftKey);
   if (key !== "z" && !isRedo) return;
   const target = e.target instanceof Element ? e.target : null;
   if (target?.closest("dialog")) return;
@@ -205,8 +226,15 @@ function onAppKey(e: KeyboardEvent) {
   if (e.key === "Tab" && e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     const n = PANEL_KEYS.length;
-    panel.value = PANEL_KEYS[(PANEL_KEYS.indexOf(panel.value) + (e.shiftKey ? n - 1 : 1)) % n]!;
-  } else if (e.key.toLowerCase() === "s" && !e.shiftKey && (IS_MAC ? e.metaKey : e.ctrlKey)) {
+    panel.value =
+      PANEL_KEYS[
+        (PANEL_KEYS.indexOf(panel.value) + (e.shiftKey ? n - 1 : 1)) % n
+      ]!;
+  } else if (
+    e.key.toLowerCase() === "s" &&
+    !e.shiftKey &&
+    (IS_MAC ? e.metaKey : e.ctrlKey)
+  ) {
     e.preventDefault();
     save();
   }
@@ -268,17 +296,26 @@ function downloadJson() {
   if (!doc.value) return;
   // The whole resume, style included, so Import JSON… brings back its template; a letter's content only.
   const { style: _, ...letterContent } = letterDoc.value?.letter ?? {};
-  const content = letterDoc.value ? { name: doc.value.basics.name, ...letterContent } : doc.value;
+  const content = letterDoc.value
+    ? { name: doc.value.basics.name, ...letterContent }
+    : doc.value;
   saveFile(
     "other",
     "Saving the JSON",
-    () => new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }),
+    () =>
+      new Blob([JSON.stringify(content, null, 2)], {
+        type: "application/json",
+      }),
     `${fileBase.value}.json`,
   );
 }
 
 const downloadItems = computed<DownloadItem[]>(() => [
-  { label: "Plain text (.txt)", disabled: !preview.value, action: downloadText },
+  {
+    label: "Plain text (.txt)",
+    disabled: !preview.value,
+    action: downloadText,
+  },
   { label: "JSON (.json)", disabled: !doc.value, action: downloadJson },
   {
     label: "Markdown (.md)",
@@ -310,7 +347,9 @@ async function revealInSidebar(path: string) {
   revealing.value = path;
   await nextTick();
   revealing.value = null;
-  const field = sidebar.value?.querySelector<HTMLElement>(`[data-path="${path}"]`);
+  const field = sidebar.value?.querySelector<HTMLElement>(
+    `[data-path="${path}"]`,
+  );
   const scroller = field?.closest<HTMLElement>(".editor-scroll");
   if (!field || !scroller) return;
   const view = scroller.getBoundingClientRect();
@@ -325,7 +364,11 @@ async function revealInSidebar(path: string) {
   field.classList.remove("revealed");
   void field.offsetWidth; // restart the animation
   field.classList.add("revealed");
-  field.addEventListener("animationend", () => field.classList.remove("revealed"), { once: true });
+  field.addEventListener(
+    "animationend",
+    () => field.classList.remove("revealed"),
+    { once: true },
+  );
 }
 
 async function switchResume(id: string) {
@@ -370,7 +413,9 @@ async function syncFiles() {
     if (failed.length) {
       actionError.value = `Could not sync ${failed.map((f) => `${f.file} (${f.error})`).join("; ")}`;
     } else {
-      synced.value = written.length ? `Updated ${written.join(", ")}.` : "All files up to date.";
+      synced.value = written.length
+        ? `Updated ${written.join(", ")}.`
+        : "All files up to date.";
     }
   } catch (e) {
     actionError.value = `Sync failed: ${e instanceof Error ? e.message : e}`;
@@ -489,7 +534,9 @@ function promptSettings() {
         :current="currentId"
         @open="library.refresh().catch(() => {})"
         @select="switchResume"
-        @create="(name?: string) => (name ? createResume(name) : promptCreate())"
+        @create="
+          (name?: string) => (name ? createResume(name) : promptCreate())
+        "
         @import="importInput?.click()"
         @duplicate="promptDuplicate"
         @rename="promptRename"
@@ -504,6 +551,15 @@ function promptSettings() {
         @click="togglePage('profile')"
       >
         Profile
+      </button>
+      <button
+        class="page-link"
+        type="button"
+        :aria-pressed="page === 'references'"
+        title="People who can vouch for you, shared by every resume"
+        @click="togglePage('references')"
+      >
+        References
       </button>
       <button
         class="page-link"
@@ -532,7 +588,10 @@ function promptSettings() {
         class="save-status"
         :class="status"
         type="button"
-        :title="saveError ?? `Changes save automatically. Click to save now (${SAVE_KEYS}).`"
+        :title="
+          saveError ??
+          `Changes save automatically. Click to save now (${SAVE_KEYS}).`
+        "
         @click="save"
       >
         {{ STATUS_LABELS[status] }}
@@ -565,7 +624,11 @@ function promptSettings() {
           </svg>
         </button>
       </div>
-      <span v-if="actionError || saveError || exportError" class="toolbar-error" role="alert">
+      <span
+        v-if="actionError || saveError || exportError"
+        class="toolbar-error"
+        role="alert"
+      >
         {{ actionError ?? exportError ?? saveError }}
       </span>
       <span
@@ -597,7 +660,13 @@ function promptSettings() {
           :disabled="!doc || !!exporting"
           @click="downloadExport('pdf')"
         >
-          {{ exporting === "pdf" ? "Exporting…" : saved === "pdf" ? "Saved" : "Download PDF" }}
+          {{
+            exporting === "pdf"
+              ? "Exporting…"
+              : saved === "pdf"
+                ? "Saved"
+                : "Download PDF"
+          }}
         </button>
       </div>
       <button
@@ -617,31 +686,60 @@ function promptSettings() {
     </header>
 
     <main v-if="onProfile" class="workspace profile-page" data-resume-undo>
-      <div v-if="!profile" class="editor-empty">{{ saveError ?? "Loading profile…" }}</div>
+      <div v-if="!profile" class="editor-empty">
+        {{ saveError ?? "Loading profile…" }}
+      </div>
       <template v-else>
         <div class="editor-scroll">
           <p class="hint">
-            Your details and standard answers for filling in applications, shared by every resume.
-            Saved as profile.json in your data folder; not printed or exported.
+            Your details and standard answers for filling in applications,
+            shared by every resume. Saved as profile.json in your data folder;
+            not printed or exported.
           </p>
           <ProfileEditor v-model="profile" />
         </div>
         <section class="editor-scroll profile-notes">
           <h2 class="group-title">Additional information & notes</h2>
           <p class="hint">
-            For the "anything else?" box on application forms: projects and context that don't fit
-            on the resume. Also other answers and reminders.
+            For the "anything else?" box on application forms: projects and
+            context that don't fit on the resume. Also other answers and
+            reminders.
           </p>
-          <MarkdownEditor v-model="profile.notes" placeholder="Anything else you want at hand" />
+          <MarkdownEditor
+            v-model="profile.notes"
+            placeholder="Anything else you want at hand"
+          />
         </section>
       </template>
+    </main>
+
+    <main
+      v-else-if="page === 'references'"
+      class="workspace references-page"
+      data-resume-undo
+    >
+      <div v-if="!references" class="editor-empty">
+        {{ saveError ?? "Loading references…" }}
+      </div>
+      <div v-else class="editor-scroll">
+        <p class="hint">
+          Supervisors, professors and others who can vouch for you, shared by
+          every resume. Saved as references.json in your data folder; not
+          printed or exported.
+        </p>
+        <ReferencesEditor v-model="references" :suggestions="referencePlaces" />
+      </div>
     </main>
 
     <TranscriptsPage v-else-if="page === 'transcripts'" />
 
     <main v-else class="workspace">
       <aside ref="sidebar" class="editor">
-        <div class="editor-tabs" role="tablist" title="Ctrl+Tab / Ctrl+Shift+Tab switch tabs">
+        <div
+          class="editor-tabs"
+          role="tablist"
+          title="Ctrl+Tab / Ctrl+Shift+Tab switch tabs"
+        >
           <button
             v-for="(label, key) in PANELS"
             :key="key"
@@ -653,7 +751,7 @@ function promptSettings() {
           </button>
         </div>
 
-        <div v-if="!doc || !supervisors || !currentId" class="editor-empty">
+        <div v-if="!doc || !currentId" class="editor-empty">
           {{ saveError ?? "Loading resume…" }}
         </div>
 
@@ -670,10 +768,13 @@ function promptSettings() {
           </div>
           <div class="editor-scroll" data-resume-undo>
             <p v-if="!search" class="hint">
-              Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on the page preview to
-              edit it there.
+              Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on
+              the page preview to edit it there.
             </p>
-            <section v-show="matches(doc.basics, normalize(search))" class="group">
+            <section
+              v-show="matches(doc.basics, normalize(search))"
+              class="group"
+            >
               <h2 class="group-title">Header</h2>
               <BasicsEditor v-model="doc.basics" />
             </section>
@@ -684,7 +785,11 @@ function promptSettings() {
           </div>
         </template>
 
-        <div v-else-if="panel === 'style'" class="editor-scroll" data-resume-undo>
+        <div
+          v-else-if="panel === 'style'"
+          class="editor-scroll"
+          data-resume-undo
+        >
           <section class="group">
             <h2 class="group-title">Templates</h2>
             <TemplateGallery v-model="doc.style" :doc="doc" />
@@ -695,7 +800,11 @@ function promptSettings() {
           </section>
         </div>
 
-        <div v-else-if="panel === 'letters'" class="editor-scroll" data-resume-undo>
+        <div
+          v-else-if="panel === 'letters'"
+          class="editor-scroll"
+          data-resume-undo
+        >
           <CoverLetterBar
             :resume-id="currentId"
             :letters="letters"
@@ -708,14 +817,6 @@ function promptSettings() {
             :remove="removeLetter"
           />
           <CoverLetterEditor v-if="letter" v-model="letter" />
-        </div>
-
-        <div v-else-if="panel === 'supervisors'" class="editor-scroll">
-          <p class="hint">
-            A supervisor for each job. Saved as additional/supervisors.json in the resume's folder;
-            not printed or exported.
-          </p>
-          <SupervisorsEditor v-model="supervisors" :sections="doc.sections" />
         </div>
 
         <div v-else class="editor-scroll">
@@ -862,6 +963,10 @@ function promptSettings() {
 
 .profile-notes {
   background: var(--sunken);
+}
+
+.references-page {
+  grid-template-columns: minmax(420px, 720px);
 }
 
 /* The profile is shared; picking a resume still works and goes back to it. */

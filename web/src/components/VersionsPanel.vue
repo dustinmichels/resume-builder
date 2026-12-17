@@ -70,7 +70,7 @@ function restore(version: Version) {
   prompt.value = {
     title: `Restore “${describe(version)}”?`,
     message:
-      "The resume is replaced with this version’s; cover letters, contact details and supervisors stay as they are (the version keeps its own copies). The current state is saved as a version first, so you can go back.",
+      "The resume is replaced with this version’s; cover letters stay as they are (the version keeps its own copies). The current state is saved as a version first, so you can go back.",
     confirmLabel: "Restore",
     run: async () => {
       await props.restoreVersion(version);
@@ -123,19 +123,31 @@ function remove(version: Version) {
 
     <p v-if="loading" class="empty">Loading versions…</p>
     <p v-else-if="!versions.length" class="empty">
-      No versions yet. A version is a named snapshot of this resume with its cover letters, contact
-      details and supervisors, plus Markdown, Word and PDF copies of the resume and letters, e.g.
-      what you sent with an application. You can restore it later or start a new resume from it.
+      No versions yet. A version is a named snapshot of this resume with its
+      cover letters, plus Markdown, Word and PDF copies of the resume and
+      letters, e.g. what you sent with an application. You can restore it later
+      or start a new resume from it.
     </p>
     <ul v-else class="list">
       <li v-for="v in versions" :key="v.id" class="version">
         <div class="info">
-          <span class="label" :class="{ untitled: !v.label }">{{ describe(v) }}</span>
+          <span class="label" :class="{ untitled: !v.label }">{{
+            describe(v)
+          }}</span>
           <span class="date">{{ formatDateTime(v.created) }}</span>
         </div>
-        <button class="btn btn-quiet" type="button" @click="restore(v)">Restore</button>
-        <button class="btn btn-quiet" type="button" @click="copy(v)">Copy to new resume</button>
-        <button class="icon-btn danger" type="button" title="Delete version" @click="remove(v)">
+        <button class="btn btn-quiet" type="button" @click="restore(v)">
+          Restore
+        </button>
+        <button class="btn btn-quiet" type="button" @click="copy(v)">
+          Copy to new resume
+        </button>
+        <button
+          class="icon-btn danger"
+          type="button"
+          title="Delete version"
+          @click="remove(v)"
+        >
           ×
         </button>
       </li>

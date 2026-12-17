@@ -5,10 +5,10 @@ package main
 //
 //	<dataDir>/<resume name>/resume.json
 //	<dataDir>/profile.json   (the Profile page, shared by every resume; optional)
+//	<dataDir>/references.json   (the References page, shared by every resume; optional)
 //	<dataDir>/transcripts/<name>.pdf   (the Transcripts page, see transcripts.go)
-//	<dataDir>/<resume name>/additional/supervisors.json   (side file, optional)
 //	<dataDir>/<resume name>/cover-letters/<letter name>.md   (see letters.go)
-//	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, additional/…, cover-letters/…   (a snapshot of the above)
+//	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, cover-letters/…   (a snapshot of the above)
 //	<dataDir>/<resume name>/[versions/<version id>/]resume.md, out/resume.docx, .pdf     (exports, see sync.go)
 //	<dataDir>/<resume name>/[versions/<version id>/]cover-letters/out/<name>.docx, .pdf
 //	<dataDir>/.trash/<resume name> <YYYYMMDD-HHMMSS>/
@@ -41,22 +41,16 @@ import (
 var starterJSON []byte
 
 const (
-	resumeFile    = "resume.json"
-	starFile      = "starred" // empty marker: the resume is starred
-	profileFile   = "profile.json"
-	versionsDir   = "versions"
-	additionalDir = "additional"
-	trashDir      = ".trash"
-	stampLayout   = "20060102-150405"
-	maxNameLen    = 80
+	resumeFile     = "resume.json"
+	starFile       = "starred" // empty marker: the resume is starred
+	profileFile    = "profile.json"
+	referencesFile = "references.json"
+	versionsDir    = "versions"
+	additionalDir  = "additional"
+	trashDir       = ".trash"
+	stampLayout    = "20060102-150405"
+	maxNameLen     = 80
 )
-
-// sideFiles are the documents kept in a resume's additional folder, by the
-// URL name they are served under. They are never rendered; they move, go to
-// the trash, get duplicated and are versioned with the resume.
-var sideFiles = map[string]string{
-	"supervisors": filepath.Join(additionalDir, "supervisors.json"),
-}
 
 var errNoDataDir = errors.New("choose a data folder first")
 
@@ -336,26 +330,19 @@ func newFolder(path string, files map[string][]byte) error {
 }
 
 // snapshot reads the documents in folder (a resume's, or one of its
-// versions'): resume.json, the side files that exist and the cover letters,
-// keyed by their path in folder.
+// versions'): resume.json and the cover letters, keyed by their path in folder.
 func snapshot(folder string) (map[string][]byte, error) {
 	letters, err := listLetters(folder)
 	if err != nil {
 		return nil, err
 	}
 	names := []string{resumeFile}
-	for _, name := range sideFiles {
-		names = append(names, name)
-	}
 	for _, l := range letters {
 		names = append(names, filepath.Join(lettersDir, l.ID+".md"))
 	}
 	files := make(map[string][]byte, len(names))
 	for _, name := range names {
 		b, err := os.ReadFile(filepath.Join(folder, name))
-		if errors.Is(err, fs.ErrNotExist) && name != resumeFile {
-			continue // side files are written only once filled in
-		}
 		if err != nil {
 			return nil, err
 		}
@@ -663,8 +650,9 @@ func (s *server) createResume(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusInternalServerError, err)
 			return
 		}
-		// A version with neither side files nor cover letters (such as one saved
-		// before versions included them) gets the current ones.
+		// A version with neither cover letters nor an additional folder (where
+		// supervisors were kept) was saved before versions included them, so it
+		// gets the current letters.
 		if src != rdir && !exists(filepath.Join(src, additionalDir)) && !exists(filepath.Join(src, lettersDir)) {
 			current, err := snapshot(rdir)
 			if err != nil {
@@ -798,31 +786,6 @@ func (s *server) writeResumeFile(w http.ResponseWriter, r *http.Request, name st
 	writeUnchanged(w, r, p, pretty)
 }
 
-// getSideFile serves side file name of a resume; one never saved reads as {}.
-func (s *server) getSideFile(name string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		dir, unlock, ok := s.lockDir(w, false)
-		if !ok {
-			return
-		}
-		defer unlock()
-		rdir, ok := resumeDir(w, dir, r.PathValue("id"))
-		if !ok {
-			return
-		}
-		b, err := os.ReadFile(filepath.Join(rdir, name))
-		w.Header().Set("ETag", fileTag(b))
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			b = []byte("{}\n")
-		case err != nil:
-			httpError(w, http.StatusInternalServerError, err)
-			return
-		}
-		writeRawJSON(w, http.StatusOK, b)
-	}
-}
-
 // readObject reads the request body as document name, whose content is up to
 // the editor; it only has to be a JSON object.
 func readObject(w http.ResponseWriter, r *http.Request, name string) ([]byte, bool) {
@@ -839,34 +802,48 @@ func readObject(w http.ResponseWriter, r *http.Request, name string) ([]byte, bo
 	return raw, true
 }
 
-// putSideFile saves side file name of a resume.
-func (s *server) putSideFile(name string) http.HandlerFunc {
+// getShared serves name, a file in the data folder shared by every resume
+// (profile.json, references.json). Until one is saved it reads as what legacy
+// builds from where it used to be kept; its ETag is a missing file's either way.
+func (s *server) getShared(name string, legacy func(dir string) ([]byte, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if raw, ok := readObject(w, r, name); ok {
-			s.writeResumeFile(w, r, name, raw)
+		dir, unlock, ok := s.lockDir(w, false)
+		if !ok {
+			return
 		}
+		defer unlock()
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		w.Header().Set("ETag", fileTag(b))
+		if errors.Is(err, fs.ErrNotExist) {
+			b, err = legacy(dir)
+		}
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeRawJSON(w, http.StatusOK, b)
 	}
 }
 
-// getProfile serves the data folder's profile.json. Until one is saved it
-// reads as the newest additional/contact.json of a resume, where the profile
-// used to be kept, or {}; its ETag is a missing file's either way.
-func (s *server) getProfile(w http.ResponseWriter, r *http.Request) {
-	dir, unlock, ok := s.lockDir(w, false)
-	if !ok {
-		return
+// putShared saves name, a file in the data folder shared by every resume.
+func (s *server) putShared(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		raw, ok := readObject(w, r, name)
+		if !ok {
+			return
+		}
+		pretty, err := indentJSON(raw)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, err)
+			return
+		}
+		dir, unlock, ok := s.lockDir(w, true)
+		if !ok {
+			return
+		}
+		defer unlock()
+		writeUnchanged(w, r, filepath.Join(dir, name), pretty)
 	}
-	defer unlock()
-	b, err := os.ReadFile(filepath.Join(dir, profileFile))
-	w.Header().Set("ETag", fileTag(b))
-	if errors.Is(err, fs.ErrNotExist) {
-		b, err = legacyProfile(dir)
-	}
-	if err != nil {
-		httpError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeRawJSON(w, http.StatusOK, b)
 }
 
 // legacyProfile is the most recently changed additional/contact.json of the
@@ -888,22 +865,56 @@ func legacyProfile(dir string) ([]byte, error) {
 	return os.ReadFile(newest)
 }
 
-func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
-	raw, ok := readObject(w, r, profileFile)
-	if !ok {
-		return
-	}
-	pretty, err := indentJSON(raw)
+// legacyReferences merges the additional/supervisors.json files resumes used
+// to keep, one reference per name (or, for a job with no one named yet, per
+// job), preferring the most recently changed file; {"references": []} without any.
+func legacyReferences(dir string) ([]byte, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*", additionalDir, "supervisors.json"))
 	if err != nil {
-		httpError(w, http.StatusBadRequest, err)
-		return
+		return nil, err
 	}
-	dir, unlock, ok := s.lockDir(w, true)
-	if !ok {
-		return
+	changed := make(map[string]time.Time, len(paths))
+	for _, p := range paths {
+		if fi, err := os.Stat(p); err == nil {
+			changed[p] = fi.ModTime()
+		}
 	}
-	defer unlock()
-	writeUnchanged(w, r, filepath.Join(dir, profileFile), pretty)
+	slices.SortFunc(paths, func(a, b string) int { return changed[b].Compare(changed[a]) })
+	refs := []map[string]any{}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		var f struct {
+			Supervisors []map[string]any `json:"supervisors"`
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		if json.Unmarshal(b, &f) != nil {
+			continue // a broken old file has nothing to offer
+		}
+		for _, sup := range f.Supervisors {
+			name, _ := sup["name"].(string)
+			job, _ := sup["job"].(string)
+			key := "name:" + strings.ToLower(strings.Join(strings.Fields(name), " "))
+			if name == "" {
+				key = "job:" + job
+			}
+			if key == "job:" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			sup["organization"] = job
+			delete(sup, "job")
+			delete(sup, "entryId")
+			refs = append(refs, sup)
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"references": refs})
+	if err != nil {
+		return nil, err
+	}
+	return indentJSON(raw)
 }
 
 func (s *server) renameResume(w http.ResponseWriter, r *http.Request) {

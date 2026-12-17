@@ -1,7 +1,11 @@
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from "vue";
 import { api, ConflictError, type Loaded } from "../api";
-import { jobLabel } from "../format";
-import type { ContactInfo, CoverLetter, ResumeDoc, SupervisorsDoc } from "../types";
+import type {
+  ContactInfo,
+  CoverLetter,
+  ReferencesDoc,
+  ResumeDoc,
+} from "../types";
 
 type SaveStatus = "loading" | "saved" | "unsaved" | "saving" | "error";
 
@@ -16,7 +20,11 @@ interface DocFile {
   name: string;
   doc: Ref<object | null>;
   read: (id: string) => Promise<Loaded<object>>;
-  write: (id: string, json: string, etag: string | null) => Promise<string | null>;
+  write: (
+    id: string,
+    json: string,
+    etag: string | null,
+  ) => Promise<string | null>;
   saved: string;
   etag: string | null;
 }
@@ -28,16 +36,19 @@ interface DocFile {
 export type ConfirmReload = (file: string) => Promise<boolean>;
 
 /**
- * Loads the resume `id`, its supervisors and the shared profile
+ * Loads the resume `id` and the shared profile and references
  * from the server and autosaves every change to them, and to the cover letter
  * opened with `setLetter`.
  * Changing `id` saves pending edits to the old resume before the new one loads.
  * Changes another app makes to the files show up within a few seconds; see `reconcile`.
  */
-export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: ConfirmReload) {
+export function useResumeDoc(
+  id: Readonly<Ref<string | null>>,
+  confirmReload: ConfirmReload,
+) {
   const doc = ref<ResumeDoc | null>(null);
   const profile = ref<ContactInfo | null>(null);
-  const supervisors = ref<SupervisorsDoc | null>(null);
+  const references = ref<ReferencesDoc | null>(null);
   const letter = ref<CoverLetter | null>(null);
   /** The open letter's name (its file name, without .json). */
   const letterId = shallowRef<string | null>(null);
@@ -70,8 +81,12 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   const files: DocFile[] = [
     file("resume.json", doc, api.getResume, api.saveResume),
     // Not the resume's own file, but it saves and reloads the same way.
-    file("profile.json", profile, api.getProfile, (_, json, etag) => api.saveProfile(json, etag)),
-    file("supervisors.json", supervisors, api.getSupervisors, api.saveSupervisors),
+    file("profile.json", profile, api.getProfile, (_, json, etag) =>
+      api.saveProfile(json, etag),
+    ),
+    file("references.json", references, api.getReferences, (_, json, etag) =>
+      api.saveReferences(json, etag),
+    ),
     // Letters are switched inside the queue (see setLetter), so the id is the one the content was loaded from.
     file(
       "the cover letter",
@@ -81,7 +96,8 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
     ),
   ];
   const letterFile = files[3]!;
-  const isUnsaved = (f: DocFile) => f.doc.value !== null && JSON.stringify(f.doc.value) !== f.saved;
+  const isUnsaved = (f: DocFile) =>
+    f.doc.value !== null && JSON.stringify(f.doc.value) !== f.saved;
   const unsaved = () => files.filter(isUnsaved);
 
   function scheduleSave() {
@@ -143,11 +159,16 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
       if (take) {
         const target = f.doc.value as Record<string, unknown> | null;
         if (target) {
-          for (const key of Object.keys(target)) if (!(key in disk.value)) delete target[key];
+          for (const key of Object.keys(target))
+            if (!(key in disk.value)) delete target[key];
           Object.assign(target, disk.value);
         } else f.doc.value = disk.value;
         f.saved = json;
-      } else await api.saveVersion(id, `Before saving over ${f.name} changed in another app`);
+      } else
+        await api.saveVersion(
+          id,
+          `Before saving over ${f.name} changed in another app`,
+        );
     }
     f.etag = disk.etag;
   }
@@ -187,7 +208,8 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   function withSaved<T>(task: (id: string) => Promise<T>): Promise<T> {
     clearTimeout(timer);
     return enqueue(async () => {
-      if (!(await writeLatest())) throw new Error(`Could not save your changes: ${error.value}`);
+      if (!(await writeLatest()))
+        throw new Error(`Could not save your changes: ${error.value}`);
       if (!docId) throw new Error("No resume is open.");
       return task(docId);
     });
@@ -228,7 +250,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   /** Closes the documents without saving (their resume was deleted or the data folder changed). */
   function unload() {
     clearTimeout(timer);
-    doc.value = profile.value = supervisors.value = letter.value = null;
+    doc.value = profile.value = references.value = letter.value = null;
     letterId.value = null;
     for (const f of files) {
       f.saved = "";
@@ -249,7 +271,11 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
       unload();
       target = next;
       return next
-        ? Promise.all([api.getResume(next), api.getProfile(), api.getSupervisors(next)])
+        ? Promise.all([
+            api.getResume(next),
+            api.getProfile(),
+            api.getReferences(),
+          ])
         : null;
     });
     loaded
@@ -279,7 +305,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   watch(id, sync, { immediate: true });
 
   watch(
-    [doc, profile, supervisors, letter],
+    [doc, profile, references, letter],
     () => {
       if (!docId || status.value === "loading") return;
       if (unsaved().length) scheduleSave();
@@ -292,27 +318,9 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
     { deep: true },
   );
 
-  // Keep each supervisor's job label (see Supervisor.job) in step with its entry.
-  watch(
-    [doc, supervisors],
-    () => {
-      if (!doc.value || !supervisors.value) return;
-      const labels = new Map<string, string>();
-      for (const section of doc.value.sections) {
-        if (section.kind !== "entries") continue;
-        for (const item of section.items)
-          if (item.type === "entry") labels.set(item.id, jobLabel(item));
-      }
-      for (const s of supervisors.value.supervisors) {
-        const label = labels.get(s.entryId);
-        if (label !== undefined && label !== s.job) s.job = label;
-      }
-    },
-    { deep: true },
-  );
-
   const warnUnsaved = (event: BeforeUnloadEvent) => {
-    if (status.value === "unsaved" || status.value === "saving") event.preventDefault();
+    if (status.value === "unsaved" || status.value === "saving")
+      event.preventDefault();
   };
   window.addEventListener("beforeunload", warnUnsaved);
 
@@ -335,7 +343,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   return {
     doc,
     profile,
-    supervisors,
+    references,
     letter,
     letterId,
     status,

@@ -30,20 +30,22 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 ```
 <dataDir>/
   profile.json                   Profile page, one for all resumes: contact details and standard application answers
-                                 (work authorization, sponsorship, startDate, relocation, travel, vaccinated, driversLicense,
+                                 (dateOfBirth, work authorization, sponsorship, startDate, relocation, travel, vaccinated, driversLicense,
                                  gender, race, veteran and disability status, skills as a list of strings sorted
                                  alphabetically, notes in Markdown: text for "anything else?" boxes plus reminders), never
                                  printed. Read it before filling in a form; update it with GET/PUT /api/profile.
+  references.json                References page, one for all resumes: {"references": [{name, position, organization
+                                 (where they know the user from, free text), relationship (how), companyWebsite, email,
+                                 phone, address, city, region, postalCode, country, canContact}]}. GET/PUT /api/references.
   transcripts/<name>.pdf         Transcripts page, one for all resumes: transcripts and other PDFs for applications
   <Resume name>/                 folder name = resume id = name shown in the editor
     resume.json
     resume.md                    Markdown export, written by sync
     starred                      empty marker: starred in the editor, listed first
     out/resume.docx, .pdf        Word and PDF exports, written by sync
-    additional/supervisors.json
     cover-letters/<name>.md      Markdown with YAML front matter
     cover-letters/out/<name>.docx, .pdf   the letter's Word and PDF exports
-    versions/<YYYYMMDD-HHMMSS Label>/   frozen snapshot: resume.json, additional/, cover-letters/, exports
+    versions/<YYYYMMDD-HHMMSS Label>/   frozen snapshot: resume.json, cover-letters/, exports
   .trash/                        deleted resumes
 ```
 
@@ -51,10 +53,10 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 
 1. **Read** the base resume (`GET /api/resumes`, then `GET /api/resumes/{id}`) and the job posting.
 2. **Copy, don't overwrite.** `POST /api/resumes {"name":"Acme – Data Analyst","from":"Main Resume"}` copies the
-   resume with its letters and supervisors (the profile is shared, not copied). Edit the copy. (Or, if the user keeps one resume and versions it, save a
+   resume with its letters (the profile and references are shared, not copied). Edit the copy. (Or, if the user keeps one resume and versions it, save a
    version first — see step 6.)
-3. **Edit** with `PUT /api/resumes/{id}` and the whole document. Keep every existing `id`; supervisors are matched to
-   entries by id. Prefer `hidden: true` over deleting a section or entry that doesn't fit this job — it stays
+3. **Edit** with `PUT /api/resumes/{id}` and the whole document. Keep every existing `id`. Prefer `hidden: true`
+   over deleting a section or entry that doesn't fit this job — it stays
    available for the next one.
 4. **Render and check** with `POST /api/preview` (body: the resume JSON). Read:
    - `text` — the PDF text layer, what parsers read. Make sure the name, contacts, titles, employers and dates come
@@ -69,7 +71,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `resume.md` beside every resume and `.docx/.pdf` into the
    `out/` folder beside every resume and letter (`out/resume.pdf`, `cover-letters/out/<name>.pdf`)
    (response `{written, failed}`). When the user sends an application, `POST /api/resumes/{id}/versions {"label":"Sent to Acme"}`
-   freezes the resume, its letters and supervisors, with exports (not the shared profile).
+   freezes the resume and its letters, with exports (not the shared profile and references).
 7. **Review before uploading.** You're encouraged to open a copy of the exported PDFs for the user to review
    (`open "<dataDir>/<id>/out/resume.pdf"` and `cover-letters/out/<name>.pdf`, which open in Preview on macOS) before attaching
    them to an application or email.
@@ -84,9 +86,8 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
 | `GET / PUT /api/resumes/{id}`                                                | resume JSON                                                           |
 | `PATCH /api/resumes/{id}` (and `…/letters/{lid}`)                            | `{name}` → rename                                                     |
 | `DELETE /api/resumes/{id}`                                                   | moves to `.trash`                                                     |
-| `GET / PUT /api/profile`                                                     | profile.json                                                          |
+| `GET / PUT /api/profile`, `/api/references`                                  | profile.json, references.json                                         |
 | `GET / POST /api/transcripts` (`?name=`, PDF body), `GET / DELETE …/{id}`    | transcripts → `{id}`                                                  |
-| `GET / PUT /api/resumes/{id}/supervisors`                                    | side file                                                             |
 | `GET / POST /api/resumes/{id}/letters`, `GET / PUT / DELETE …/letters/{lid}` | letters                                                               |
 | `GET / POST /api/resumes/{id}/versions`                                      | `{label}` → version                                                   |
 | `POST /api/resumes/{id}/versions/{vid}/restore`                              | saves current state first                                             |
@@ -220,7 +221,7 @@ Copying an existing letter (`from`) keeps the user's established header, greetin
 ## Writing content
 
 - Only use facts from the user's resume, their profile (`profile.json`, whose notes list projects and context beyond
-  the resume), their supervisors file, or what they tell you. Tailoring means choosing, ordering,
+  the resume), their references (`references.json`), or what they tell you. Tailoring means choosing, ordering,
   rewording and emphasizing — never inventing employers, titles, dates, numbers or skills. Ask when a posting wants
   something the resume doesn't show.
 - Mirror the posting's terms where they truthfully describe the user's work; parsers and recruiters match on them.

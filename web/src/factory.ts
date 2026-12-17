@@ -12,12 +12,17 @@ import type {
   ResumeDoc,
   Section,
   SectionKind,
-  Supervisor,
+  Reference,
 } from "./types";
 
-const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+const newId = (prefix: string) =>
+  `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
-export const newContact = (): Contact => ({ id: newId("c"), text: "", url: "" });
+export const newContact = (): Contact => ({
+  id: newId("c"),
+  text: "",
+  url: "",
+});
 
 export const newEntry = (): Entry => ({
   id: newId("e"),
@@ -29,9 +34,17 @@ export const newEntry = (): Entry => ({
   bullets: [""],
 });
 
-export const newLabel = (): Label => ({ id: newId("l"), type: "label", text: "" });
+export const newLabel = (): Label => ({
+  id: newId("l"),
+  type: "label",
+  text: "",
+});
 
-export const newColumn = (): Column => ({ id: newId("k"), title: "", lines: [""] });
+export const newColumn = (): Column => ({
+  id: newId("k"),
+  title: "",
+  lines: [""],
+});
 
 export function newSection(kind: SectionKind): Section {
   const id = newId("s");
@@ -39,9 +52,21 @@ export function newSection(kind: SectionKind): Section {
     case "text":
       return { id, kind, title: "", paragraphs: [""] };
     case "entries":
-      return { id, kind, title: "", uppercaseTitles: false, items: [newEntry()] };
+      return {
+        id,
+        kind,
+        title: "",
+        uppercaseTitles: false,
+        items: [newEntry()],
+      };
     case "columns":
-      return { id, kind, title: "", variant: "table", columns: [newColumn(), newColumn()] };
+      return {
+        id,
+        kind,
+        title: "",
+        variant: "table",
+        columns: [newColumn(), newColumn()],
+      };
   }
 }
 
@@ -56,6 +81,7 @@ export const newContactInfo = (): ContactInfo => ({
   region: "",
   postalCode: "",
   country: "",
+  dateOfBirth: "",
   workAuthorized: "",
   needsSponsorship: "",
   startDate: "",
@@ -72,12 +98,12 @@ export const newContactInfo = (): ContactInfo => ({
   notes: "",
 });
 
-export const newSupervisor = (entryId: string, job: string): Supervisor => ({
-  entryId,
-  job,
-  companyWebsite: "",
+export const newReference = (): Reference => ({
   name: "",
   position: "",
+  organization: "",
+  relationship: "",
+  companyWebsite: "",
   email: "",
   phone: "",
   address: "",
@@ -95,7 +121,9 @@ export function cloneEntry(entry: Entry): Entry {
 
 export function newLetterBlock(kind: LetterBlockKind): LetterBlock {
   const id = newId("b");
-  return kind === "bullets" ? { id, kind, items: [""] } : { id, kind, text: "" };
+  return kind === "bullets"
+    ? { id, kind, items: [""] }
+    : { id, kind, text: "" };
 }
 
 type Json = Record<string, unknown>;
@@ -103,13 +131,20 @@ const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 /** A text field: a number or true/false as written, anything else ''. */
 const text = (v: unknown) =>
-  typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+  typeof v === "string"
+    ? v
+    : typeof v === "number" || typeof v === "boolean"
+      ? String(v)
+      : "";
 /** A list of text: missing is empty, a lone value a list of one. */
-const texts = (v: unknown) => (Array.isArray(v) ? v.map(text) : v == null ? [] : [text(v)]);
-const idOr = (v: unknown, prefix: string) => (typeof v === "string" && v ? v : newId(prefix));
+const texts = (v: unknown) =>
+  Array.isArray(v) ? v.map(text) : v == null ? [] : [text(v)];
+const idOr = (v: unknown, prefix: string) =>
+  typeof v === "string" && v ? v : newId(prefix);
 function objects(v: unknown, what: string): Json[] {
   if (v == null) return [];
-  if (!Array.isArray(v) || !v.every(isObject)) throw new Error(`${what} must be a list of objects`);
+  if (!Array.isArray(v) || !v.every(isObject))
+    throw new Error(`${what} must be a list of objects`);
   return v;
 }
 
@@ -190,14 +225,26 @@ export function normalizeImport(raw: unknown): Json {
       url: text(c.url),
     })),
   };
-  return { ...raw, basics, sections: objects(raw.sections, "Sections").map(importSection) };
+  return {
+    ...raw,
+    basics,
+    sections: objects(raw.sections, "Sections").map(importSection),
+  };
 }
 
 const LOREM =
   "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 
-const paragraph = (text: string): LetterBlock => ({ id: newId("b"), kind: "paragraph", text });
-const heading = (text: string): LetterBlock => ({ id: newId("b"), kind: "heading", text });
+const paragraph = (text: string): LetterBlock => ({
+  id: newId("b"),
+  kind: "paragraph",
+  text,
+});
+const heading = (text: string): LetterBlock => ({
+  id: newId("b"),
+  kind: "heading",
+  text,
+});
 
 /**
  * A new letter for the resume, headed by its last headline part (often the

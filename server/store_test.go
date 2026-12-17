@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -367,65 +368,44 @@ func TestVersions(t *testing.T) {
 	}
 }
 
-func TestSideFiles(t *testing.T) {
+// The references are one file for the data folder. Until it is first saved it
+// reads as the supervisors resumes used to keep, merged one per person.
+func TestReferences(t *testing.T) {
 	l := newLibrary(t)
 	dir := l.choose(t)
-
-	for path := range sideFiles {
-		if got := l.call(t, "GET", "/api/resumes/Resume/"+path, "", 200); string(got) != "{}\n" {
-			t.Fatalf("unsaved %s = %q", path, got)
-		}
-		for _, bad := range []string{"", "[]", "null", `"x"`, "{"} {
-			l.call(t, "PUT", "/api/resumes/Resume/"+path, bad, 400)
-		}
-		l.call(t, "PUT", "/api/resumes/Nope/"+path, `{}`, 404)
+	if got := l.call(t, "GET", "/api/references", "", 200); string(got) != "{\n  \"references\": []\n}\n" {
+		t.Fatalf("no references = %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Resume", sideFiles["supervisors"])); err == nil {
-		t.Fatal("a rejected save wrote supervisors.json")
-	}
-
-	supervisors := `{"email":"me@example.com"}`
-	l.call(t, "PUT", "/api/resumes/Resume/supervisors", supervisors, 204)
-	if _, err := os.Stat(filepath.Join(dir, "Resume", additionalDir, "supervisors.json")); err != nil {
-		t.Fatal(err)
-	}
-	if got := l.call(t, "GET", "/api/resumes/Resume/supervisors", "", 200); string(got) != "{\n  \"email\": \"me@example.com\"\n}\n" {
-		t.Fatalf("supervisors = %q", got)
-	}
-	if got := l.call(t, "GET", "/api/resumes/Resume", "", 200); !bytes.Equal(got, starterJSON) {
-		t.Fatalf("saving supervisors changed the resume:\n%s", got)
-	}
-
-	// Duplicates take the side files along; a copy of a version gets the
-	// version's, or the current ones for a version without any.
-	var v version
-	decodeInto(t, l.call(t, "POST", "/api/resumes/Resume/versions", `{"label":"v"}`, 201), &v)
-	if _, err := os.Stat(filepath.Join(dir, "Resume", versionsDir, v.ID, sideFiles["supervisors"])); err != nil {
-		t.Fatalf("version lacks supervisors.json: %v", err)
-	}
-	legacy := filepath.Join(dir, "Resume", versionsDir, "20200101-000000 legacy")
-	if err := os.MkdirAll(legacy, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, resumeFile), starterJSON, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	l.call(t, "PUT", "/api/resumes/Resume/supervisors", `{"email":"new@example.com"}`, 204)
-	for _, c := range []struct {
-		body  map[string]string
-		email string
-	}{
-		{map[string]string{"name": "Copy", "from": "Resume"}, "new@example.com"},
-		{map[string]string{"name": "Old", "from": "Resume", "version": v.ID}, "me@example.com"},
-		{map[string]string{"name": "Legacy", "from": "Resume", "version": "20200101-000000 legacy"}, "new@example.com"},
+	old := time.Now().Add(-time.Hour)
+	for name, body := range map[string]string{
+		"Resume": `{"supervisors":[{"entryId":"e1","job":"Old job","name":"Ann  Lee","email":"old@example.com"},{"entryId":"e2","job":"Shop","name":""}]}`,
+		"Other":  `{"supervisors":[{"entryId":"e1","job":"Engineer, Acme","name":"ann lee","email":"new@example.com"},{"entryId":"e3","name":"Bo"}]}`,
+		"Broken": `{`,
 	} {
-		id := l.create(t, c.body)
-		if got := l.call(t, "GET", "/api/resumes/"+id+"/supervisors", "", 200); !strings.Contains(string(got), c.email) {
-			t.Fatalf("%s supervisors = %q, want %s", id, got, c.email)
+		p := filepath.Join(dir, name, additionalDir, "supervisors.json")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if name == "Resume" {
+			os.Chtimes(p, old, old)
 		}
 	}
-	if got := l.call(t, "GET", "/api/resumes/"+l.create(t, map[string]string{"name": "Blank"})+"/supervisors", "", 200); string(got) != "{}\n" {
-		t.Fatalf("blank resume supervisors = %q", got)
+	var got struct{ References []map[string]any }
+	decodeInto(t, l.call(t, "GET", "/api/references", "", 200), &got)
+	want := []map[string]any{
+		{"name": "ann lee", "organization": "Engineer, Acme", "email": "new@example.com"},
+		{"name": "Bo", "organization": ""},
+		{"name": "", "organization": "Shop"},
+	}
+	if !reflect.DeepEqual(got.References, want) {
+		t.Fatalf("references from supervisors.json = %v, want %v", got.References, want)
+	}
+	l.call(t, "PUT", "/api/references", `{"references":[]}`, 204)
+	if got := l.call(t, "GET", "/api/references", "", 200); string(got) != "{\n  \"references\": []\n}\n" {
+		t.Fatalf("saved references = %q", got)
 	}
 }
 
@@ -477,7 +457,7 @@ func TestSaveConflict(t *testing.T) {
 		l.h.ServeHTTP(rec, req)
 		return rec
 	}
-	for _, target := range []string{"/api/resumes/Resume", "/api/resumes/Resume/supervisors", "/api/profile"} {
+	for _, target := range []string{"/api/resumes/Resume", "/api/profile", "/api/references"} {
 		tag := send("GET", target, "", "").Header().Get("ETag")
 		if tag == "" {
 			t.Fatalf("GET %s: no ETag", target)

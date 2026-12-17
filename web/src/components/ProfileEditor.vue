@@ -25,6 +25,7 @@ const GROUPS: { title: string; hint?: string; skills?: true; fields: Field[] }[]
       { key: "firstName", label: "First name" },
       { key: "lastName", label: "Last name" },
       { key: "pronouns", label: "Pronouns" },
+      { key: "dateOfBirth", label: "Date of birth", type: "date" },
       { key: "email", label: "Email", type: "email" },
       { key: "phone", label: "Phone", type: "tel" },
       { key: "address", label: "Street address", rows: 2 },

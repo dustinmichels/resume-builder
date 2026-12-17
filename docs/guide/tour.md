@@ -15,7 +15,8 @@ change the folder later with the gear button at the top right.
 | Control                   | What it does                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Resume name ▾**         | Switch resumes, or **New resume…**, **Import JSON…**, **Duplicate…**, **Rename…**, **Delete…**     |
-| **Profile**               | Your details for job applications, shared by every resume; click again to return ([more](./files#profile-and-supervisors)) |
+| **Profile**               | Your details for job applications, shared by every resume; click again to return ([more](./files#profile-and-references)) |
+| **References**            | People who can vouch for you, shared by every resume ([more](./files#profile-and-references))     |
 | **Transcripts**           | Your transcripts and other PDFs for applications: add, preview, delete ([more](./files#transcripts)) |
 | Folder button             | Open the resume's folder in Finder (Explorer on Windows)                                           |
 | **Saved**                 | Save status. Edits autosave a moment after you stop typing                                         |
@@ -32,7 +33,6 @@ change the folder later with the gear button at the top right.
 | **Content**       | Your name, headline, contact links and sections. Drag the grip to reorder anything; the search box shows only what matches (<kbd>Esc</kbd> clears it) |
 | **Style**         | Template, accent color, font, text size, margins and markers ([Templates & style](./templates))         |
 | **Cover letters** | Letters for this resume ([Cover letters](./cover-letters))                                              |
-| **Supervisors**   | Per job: company website and a supervisor (name, position, contact, may we contact?). Never printed     |
 | **Versions**      | Named snapshots of the resume and its letters ([Versions](./files#versions))                            |
 
 ### Sections

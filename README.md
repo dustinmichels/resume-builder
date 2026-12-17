@@ -143,18 +143,17 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
 ```
 ~/resume-builder/
   profile.json                                your details for applications (Profile page), shared by every resume
+  references.json                             people who can vouch for you (References page), shared by every resume
   Resume/
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
     out/resume.docx, .pdf                     Word and PDF copies, written by Sync files
-    additional/                               supporting details, never printed
-      supervisors.json                        a supervisor per job (Supervisors tab)
     cover-letters/
       MPO Data Analyst.md                     a cover letter, in Markdown (Cover letters tab)
       out/MPO Data Analyst.docx, .pdf         its Word and PDF copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
-        resume.json, additional/, cover-letters/   the resume, its details and letters as they were saved
+        resume.json, cover-letters/           the resume and its letters as they were saved
         resume.md, out/                       Markdown, Word and PDF copies of the resume and each letter,
                                               written when the version is saved
   Designer CV/
@@ -165,7 +164,7 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
 ```
 
 Each folder holding a `resume.json` is a resume; its folder name is the name shown in the editor, so renaming one
-renames the folder. Saving a version snapshots the resume, its `additional/` details and its cover letters as last
+renames the folder. Saving a version snapshots the resume and its cover letters as last
 saved, and writes Markdown, Word and PDF copies of the resume and each letter inside it (a copy that fails to render
 is reported, the snapshot is kept, and Sync files retries it). Restoring a version replaces only `resume.json`; it first
 saves the current state as a version labelled `Before restoring …`, so a restore can always be undone. Deleting a resume moves its
@@ -182,13 +181,11 @@ resume next changes.
 `profile.json` (the Profile page: your contact details, standard application answers, and one Markdown field for a
 form's "anything else?" box and notes) is one file
 for the whole data folder; until it is first saved it reads as the newest `additional/contact.json` of a resume, where
-older versions kept it. `additional/supervisors.json` holds, for each entry, a supervisor's name, position, email, phone,
-mailing address and whether they may be contacted. Both are written only once you fill something in, autosave, and are
-never rendered or exported. The supervisors file moves, duplicates, goes to `.trash` and is saved in versions with its
-resume. Restoring a version leaves it as it is; a copy of a version gets the version's (or, for a version with neither
-it nor letters, the current one). Supervisors are matched to entries by the entry's `id`; each
-also records the entry's title and organization (`job`), so one whose entry you delete is still listed, under
-**No longer in the resume**, until you remove it.
+older versions kept it. `references.json` (the References page) is likewise one list for the data folder: each person's
+name, position, where you know them from (`organization`, free text, with the open resume's jobs and studies
+suggested), how you know them (`relationship`), contact details, mailing address and whether they may be contacted.
+Until it is first saved it reads as the supervisors older versions kept per resume (`additional/supervisors.json`),
+merged one per name. Both are written only once you fill something in, autosave, and are never rendered or exported.
 
 ## Cover letters
 
@@ -315,8 +312,8 @@ double-click the line to clear them, so the columns fit their content again. The
 ⌘Z / Ctrl+Z (or the arrows next to the save status) undoes resume edits, including inside text fields; ⇧⌘Z /
 Ctrl+Y redoes. Typing with pauses under a second counts as one step. History covers the resume (Content and Style
 tabs, the preview editor) and resets when you open another resume or restore a version; on the **Cover letters** tab
-the same keys and arrows act on the open letter, which has its own history. The Contact, Supervisors and Versions
-fields keep the browser's own per-field undo.
+the same keys and arrows act on the open letter, which has its own history; the Profile and References pages have
+theirs too. The Versions fields keep the browser's own per-field undo.
 
 The eye button on a section, entry, subheading or column hides it from the page without deleting it: it stays in
 `resume.json` (as `"hidden": true`) and in the editor, dimmed, but is left out of the PDF, the Word, Markdown and text

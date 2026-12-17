@@ -1,5 +1,5 @@
 import { shallowRef } from "vue";
-import { newContactInfo, newSupervisor } from "./factory";
+import { newContactInfo, newReference } from "./factory";
 import type {
   Check,
   ContactInfo,
@@ -9,7 +9,7 @@ import type {
   ResumeDoc,
   SavedVersion,
   Settings,
-  SupervisorsDoc,
+  ReferencesDoc,
   SyncResult,
   TemplateInfo,
   Version,
@@ -59,7 +59,11 @@ async function load<T>(path: string): Promise<Loaded<T>> {
 }
 
 /** Saves json as the file at path unless it changed since version etag; returns its new version. */
-async function store(path: string, json: string, etag: string | null): Promise<string | null> {
+async function store(
+  path: string,
+  json: string,
+  etag: string | null,
+): Promise<string | null> {
   const init = send("PUT", json);
   if (etag) init.headers = { ...init.headers, "If-Match": etag };
   return (await request(path, init)).headers.get("ETag");
@@ -69,7 +73,11 @@ async function fetchJSON(path: string, init?: RequestInit) {
   return (await request(path, init)).json();
 }
 
-const send = (method: string, body: string, signal?: AbortSignal): RequestInit => ({
+const send = (
+  method: string,
+  body: string,
+  signal?: AbortSignal,
+): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
   body,
@@ -112,29 +120,44 @@ export const api = {
    * Creates a resume: blank, a copy of `from`, or a copy of one of its
    * versions. The server makes the name unique; the returned id is final.
    */
-  async createResume(name: string, from?: { resume: string; version?: string }): Promise<string> {
+  async createResume(
+    name: string,
+    from?: { resume: string; version?: string },
+  ): Promise<string> {
     const body = { name, from: from?.resume, version: from?.version };
-    return (await fetchJSON("/api/resumes", send("POST", JSON.stringify(body)))).id;
+    return (await fetchJSON("/api/resumes", send("POST", JSON.stringify(body))))
+      .id;
   },
   /** Creates a resume from an imported document; style settings it lacks are the starter's. */
   async importResume(
     name: string,
     doc: unknown,
   ): Promise<{ id: string; unknownTemplate?: string }> {
-    return fetchJSON("/api/resumes", send("POST", JSON.stringify({ name, doc })));
+    return fetchJSON(
+      "/api/resumes",
+      send("POST", JSON.stringify({ name, doc })),
+    );
   },
   async getResume(id: string): Promise<Loaded<ResumeDoc>> {
     return load(resumePath(id));
   },
-  async saveResume(id: string, json: string, etag: string | null): Promise<string | null> {
+  async saveResume(
+    id: string,
+    json: string,
+    etag: string | null,
+  ): Promise<string | null> {
     return store(resumePath(id), json, etag);
   },
   /** Returns the new id. */
   async renameResume(id: string, name: string): Promise<string> {
-    return (await fetchJSON(resumePath(id), send("PATCH", JSON.stringify({ name })))).id;
+    return (
+      await fetchJSON(resumePath(id), send("PATCH", JSON.stringify({ name })))
+    ).id;
   },
   async setStarred(id: string, starred: boolean): Promise<void> {
-    await request(`${resumePath(id)}/star`, { method: starred ? "PUT" : "DELETE" });
+    await request(`${resumePath(id)}/star`, {
+      method: starred ? "PUT" : "DELETE",
+    });
   },
   /** Moves the resume folder into the data folder's .trash. */
   async deleteResume(id: string): Promise<void> {
@@ -153,8 +176,11 @@ export const api = {
         .filter(Boolean);
     if (value.skills) sortSkills(value.skills);
     // Older files kept the "anything else?" text apart from the notes.
-    const { additionalInfo, ...rest } = value as Partial<ContactInfo> & { additionalInfo?: string };
-    if (additionalInfo) rest.notes = [additionalInfo, rest.notes].filter(Boolean).join("\n\n");
+    const { additionalInfo, ...rest } = value as Partial<ContactInfo> & {
+      additionalInfo?: string;
+    };
+    if (additionalInfo)
+      rest.notes = [additionalInfo, rest.notes].filter(Boolean).join("\n\n");
     return { value: { ...newContactInfo(), ...rest }, etag };
   },
   async saveProfile(json: string, etag: string | null): Promise<string | null> {
@@ -174,28 +200,35 @@ export const api = {
   async deleteTranscript(id: string): Promise<void> {
     await request(api.transcriptURL(id), { method: "DELETE" });
   },
-  async getSupervisors(id: string): Promise<Loaded<SupervisorsDoc>> {
-    const { value, etag } = await load<Partial<SupervisorsDoc>>(`${resumePath(id)}/supervisors`);
-    const { supervisors = [], ...rest } = value;
+  async getReferences(): Promise<Loaded<ReferencesDoc>> {
+    const { value, etag } =
+      await load<Partial<ReferencesDoc>>("/api/references");
+    const { references = [], ...rest } = value;
     return {
       value: {
         ...rest,
-        supervisors: supervisors.map((s) => ({ ...newSupervisor(s.entryId, s.job), ...s })),
+        references: references.map((r) => ({ ...newReference(), ...r })),
       },
       etag,
     };
   },
-  async saveSupervisors(id: string, json: string, etag: string | null): Promise<string | null> {
-    return store(`${resumePath(id)}/supervisors`, json, etag);
+  async saveReferences(
+    json: string,
+    etag: string | null,
+  ): Promise<string | null> {
+    return store("/api/references", json, etag);
   },
 
   /** Newest first. */
   async listVersions(id: string): Promise<Version[]> {
     return fetchJSON(`${resumePath(id)}/versions`);
   },
-  /** Snapshots the resume, its side files and cover letters as last saved, with their copies; save pending edits first. */
+  /** Snapshots the resume and its cover letters as last saved, with their copies; save pending edits first. */
   async saveVersion(id: string, label: string): Promise<SavedVersion> {
-    return fetchJSON(`${resumePath(id)}/versions`, send("POST", JSON.stringify({ label })));
+    return fetchJSON(
+      `${resumePath(id)}/versions`,
+      send("POST", JSON.stringify({ label })),
+    );
   },
   /** Snapshots the current resume, then replaces it with the version. Returns the restored document. */
   async restoreVersion(id: string, version: string): Promise<ResumeDoc> {
@@ -242,15 +275,28 @@ export const api = {
     return store(letterPath(id, letter), json, etag);
   },
   /** Returns the new id. */
-  async renameLetter(id: string, letter: string, name: string): Promise<string> {
-    return (await fetchJSON(letterPath(id, letter), send("PATCH", JSON.stringify({ name })))).id;
+  async renameLetter(
+    id: string,
+    letter: string,
+    name: string,
+  ): Promise<string> {
+    return (
+      await fetchJSON(
+        letterPath(id, letter),
+        send("PATCH", JSON.stringify({ name })),
+      )
+    ).id;
   },
   /** Moves the letter into the data folder's .trash. */
   async deleteLetter(id: string, letter: string): Promise<void> {
     await request(letterPath(id, letter), { method: "DELETE" });
   },
 
-  async preview(kind: DocKind, json: string, signal: AbortSignal): Promise<Preview> {
+  async preview(
+    kind: DocKind,
+    json: string,
+    signal: AbortSignal,
+  ): Promise<Preview> {
     return fetchJSON(renderPath(kind, "preview"), send("POST", json, signal));
   },
   /** The resume's first page as SVG, for the Style tab's template gallery. */
@@ -269,7 +315,11 @@ export const api = {
   ): Promise<Check[]> {
     return fetchJSON(renderPath(kind, what), send("POST", json, signal));
   },
-  async exportAs(kind: DocKind, format: ExportFormat, json: string): Promise<Blob> {
+  async exportAs(
+    kind: DocKind,
+    format: ExportFormat,
+    json: string,
+  ): Promise<Blob> {
     return (await request(renderPath(kind, format), send("POST", json))).blob();
   },
 };

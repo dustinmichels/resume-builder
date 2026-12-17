@@ -14,14 +14,12 @@ git like any other folder. The folder button in the toolbar opens the current re
     starred                                   empty file: the resume is starred, listed first
     out/
       resume.docx, .pdf                       Word and PDF copies, written by Sync files
-    additional/                               details for applications, never printed
-      supervisors.json                        Supervisors tab
     cover-letters/
       Metro Network Planner.md                a cover letter, in Markdown
       out/Metro Network Planner.docx, .pdf    its Word and PDF copies, written by Sync files
     versions/
       20261106-153000 Sent to Acme/           a saved version: timestamp, then its label
-        resume.json, additional/, cover-letters/
+        resume.json, cover-letters/
         resume.md, out/
   Designer CV/
     resume.json
@@ -39,31 +37,32 @@ file's version keeps your edits a step back in Undo; keeping your edits saves th
 ## Versions
 
 A version is a named snapshot, for example "Sent to Acme". The **Versions** tab saves one from the resume, its cover
-letters and its supervisor details as last saved, and writes Markdown, Word and PDF copies of the resume
+letters as last saved, and writes Markdown, Word and PDF copies of the resume
 and each letter inside it. Six months later you can open exactly what you sent.
 
 | Action                  | What happens                                                                                       |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | **Restore**             | Replaces the resume with the version. The current state is saved first as `Before restoring …`, so a restore can always be undone |
-| **Copy to new resume**  | Starts a new resume from the version, letters and details included                                 |
+| **Copy to new resume**  | Starts a new resume from the version, letters included                                             |
 | ×                       | Deletes the version and its copies                                                                 |
 
-Restoring replaces only the resume itself; your letters and supervisor details stay as they are.
+Restoring replaces only the resume itself; your letters stay as they are.
 
-## Profile and supervisors
+## Profile and references
 
-The **Profile** page (the Profile button in the toolbar) and the **Supervisors** tab hold details job applications ask
-for that don't belong on the page. The profile is one for all your resumes, saved as `profile.json` in the data folder.
-On the left it has your contact details and mailing address, work eligibility and availability (work authorization,
+The **Profile** and **References** pages (buttons in the toolbar) hold details job applications ask for that don't
+belong on the page. Each is one for all your resumes, saved in the data folder as `profile.json` and `references.json`.
+On the left the profile has your contact details and mailing address, work eligibility and availability (work authorization,
 sponsorship, start date, relocation, travel, vaccination, driver's license), the voluntary self-identification questions
 (gender, Hispanic or Latino, race, veteran and disability status) and skills (a list of tags, sorted alphabetically); on
 the right, one Markdown field for additional information (for a form's "anything else?" box) and notes. Until you first edit it, it
-shows the newest `additional/contact.json` of your resumes, where older versions kept it. Supervisors has, for each job,
-the company's website and a supervisor's name, position, contact details and whether they may be contacted. Both
-autosave and are never rendered or exported.
+shows the newest `additional/contact.json` of your resumes, where older versions kept it.
 
-Supervisors are matched to entries; an entry can have more than one. If you delete an entry, its supervisor is listed under **No longer in the resume**
-until you remove it.
+References is one list of people who can vouch for you: supervisors, professors, clients. Each has a name, position,
+where you know them from (free text; the open resume's jobs and studies are suggested), how you know them, the
+organization's website, contact details and whether they may be contacted. Click a person to open or close their card.
+Until you first edit it, it lists the supervisors older versions kept per resume (`additional/supervisors.json`), one
+per name. Both pages autosave and are never rendered or exported.
 
 ## Transcripts
 
