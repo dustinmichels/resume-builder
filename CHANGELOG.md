@@ -2,13 +2,21 @@
 
 ## 2026-12-17
 
-- **The Contact tab is now Profile**, in sections: Contact (now with pronouns), Work eligibility & availability (work
-  authorization, sponsorship, start date, relocation, travel, vaccination, driver's license), Voluntary self-identification (gender, Hispanic or
-  Latino, race, veteran and disability status, with the usual form wordings offered), Skills (one box that adds tags,
-  each clickable to edit and with an × to remove, kept sorted and saved as a list) and Notes. Still saved as `additional/contact.json`.
+- **Profile is its own page**, opened from the toolbar and shared by every resume (`profile.json` in the data folder,
+  started from the newest resume's `additional/contact.json`): fields in sections — Contact (now with
+  pronouns), Work eligibility & availability, Voluntary self-identification (with the usual form wordings offered),
+  Skills (sorted, clickable tags) — on the left, and on the right one Markdown field for additional information (a
+  form's "anything else?" box) and notes.
+- **Links in text can be left out of the PDF**: a "Clickable in the PDF" box in the link dialog (and in Style) prints
+  `[label](url)` links, such as a linked company name, as plain text while keeping the address in the file; contact
+  links stay clickable. A link icon at the end of an entry's subtitle links the whole subtitle (e.g. to the company).
 - **Supervisors has a Company website field** for each job, for application forms that ask for one.
+- **Links in Markdown fields open on click** (profile notes, cover letters), in a new tab or, in the Mac app, the
+  default browser; ⌘/Ctrl-click opens a link while its address is shown for editing.
 - **Keyboard shortcuts**: Ctrl+Tab / Ctrl+Shift+Tab cycle the sidebar tabs (in the Mac app; browsers keep these keys),
   and ⌘S / Ctrl+S saves now.
+- **Search the Content tab**: a box at the top shows only the header, sections, entries and subheadings whose text
+  contains the search, opened; a matching section heading shows everything in that section. Esc clears it.
 - **Sync files writes Word and PDF copies into `out/` folders**: the resume's in `out/`, its letters' in
   `cover-letters/out/`, and the same inside each version; `resume.md` stays beside `resume.json`.
 

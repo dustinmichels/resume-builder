@@ -3,6 +3,7 @@ import { shallowRef } from "vue";
 import { VueDraggable } from "vue-draggable-plus";
 import { cloneEntry, newEntry, newLabel } from "../factory";
 import type { EntryItem } from "../types";
+import { matches, useQuery } from "../search";
 import EntryCard from "./EntryCard.vue";
 import PromptDialog, { type PromptRequest } from "./PromptDialog.vue";
 import RichText from "./RichText.vue";
@@ -11,6 +12,7 @@ import VisibilityToggle from "./VisibilityToggle.vue";
 const items = defineModel<EntryItem[]>({ required: true });
 const { path } = defineProps<{ /** Field path of the items array. */ path: string }>();
 const prompt = shallowRef<PromptRequest | null>(null);
+const query = useQuery();
 
 function remove(item: EntryItem) {
   const name = item.type === "entry" ? item.title : item.text;
@@ -35,7 +37,12 @@ function remove(item: EntryItem) {
           @remove="remove(item)"
           @duplicate="items.splice(i + 1, 0, cloneEntry(item))"
         />
-        <div v-else class="label-row" :class="{ 'is-hidden': item.hidden }">
+        <div
+          v-else
+          v-show="matches(item, query)"
+          class="label-row"
+          :class="{ 'is-hidden': item.hidden }"
+        >
           <span class="handle h-item" title="Drag to reorder" aria-hidden="true">⠿</span>
           <RichText
             v-model="item.text"

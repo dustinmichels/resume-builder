@@ -19,6 +19,18 @@ function openOutside(e: MouseEvent) {
   const url = new URL(a.href);
   if (url.origin === location.origin) return;
   e.preventDefault();
-  if (OUTSIDE.includes(url.protocol))
-    api.openLink(url.href).catch((err) => console.error("opening a link:", err));
+  openExternal(url.href);
+}
+
+/** Opens a web, mail or phone link outside the editor: a new tab, or its default app in the app. */
+export function openExternal(href: string) {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return;
+  }
+  if (!OUTSIDE.includes(url.protocol)) return;
+  if (inApp.value) api.openLink(url.href).catch((err) => console.error("opening a link:", err));
+  else window.open(url.href, "_blank", "noopener");
 }

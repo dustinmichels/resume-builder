@@ -2,6 +2,7 @@
 import { computed, shallowRef } from "vue";
 import { hasFeature, useTemplate } from "../composables/useTemplates";
 import { useOpenOnReveal } from "../reveal";
+import { useSearchCard } from "../search";
 import type { EntriesSection, Section } from "../types";
 import ColumnsEditor from "./ColumnsEditor.vue";
 import EntriesEditor from "./EntriesEditor.vue";
@@ -32,6 +33,8 @@ function dropLegend(s: EntriesSection) {
 const open = shallowRef(false);
 useOpenOnReveal(() => path, open);
 
+const shown = useSearchCard(() => section.value, () => section.value.title, open);
+
 const KIND_LABELS = { text: "Paragraphs", entries: "Entries", columns: "Columns" } as const;
 
 const heading = computed(() => {
@@ -57,7 +60,7 @@ const count = computed(() => {
 </script>
 
 <template>
-  <section class="section" :class="{ open, 'is-hidden': section.hidden }">
+  <section v-show="shown" class="section" :class="{ open, 'is-hidden': section.hidden }">
     <header class="section-head">
       <span class="handle h-section" title="Drag to reorder" aria-hidden="true">⠿</span>
       <button class="toggle" type="button" :aria-expanded="open" @click="open = !open">

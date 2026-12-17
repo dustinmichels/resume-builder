@@ -51,14 +51,21 @@ export const hasFeature = (template: TemplateInfo, feature: TemplateFeature) =>
   template.features.includes(feature);
 
 const KEY: InjectionKey<ComputedRef<TemplateInfo>> = Symbol("template");
+const STYLE_KEY: InjectionKey<() => Style | undefined> = Symbol("style");
 
-/** Provides the open resume's template to the editors below. */
+/** Provides the open resume's template (and its style) to the editors below. */
 export function provideTemplate(style: () => Style | undefined) {
   load();
   provide(
     KEY,
     computed(() => templateOf(style())),
   );
+  provide(STYLE_KEY, style);
+}
+
+/** The open resume's style, for editors that change a resume-wide setting; undefined outside provideTemplate. */
+export function useStyle(): () => Style | undefined {
+  return inject(STYLE_KEY, () => undefined);
 }
 
 /** The open resume's template; classic outside provideTemplate. */

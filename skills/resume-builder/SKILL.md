@@ -29,14 +29,15 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 
 ```
 <dataDir>/
+  profile.json                   Profile page, one for all resumes: contact details and standard application answers
+                                 (work authorization, sponsorship, startDate, relocation, travel, vaccinated, driversLicense,
+                                 gender, race, veteran and disability status, skills as a list of strings sorted
+                                 alphabetically, notes in Markdown: text for "anything else?" boxes plus reminders), never
+                                 printed. Read it before filling in a form; update it with GET/PUT /api/profile.
   <Resume name>/                 folder name = resume id = name shown in the editor
     resume.json
     resume.md                    Markdown export, written by sync
     out/resume.docx, .pdf        Word and PDF exports, written by sync
-    additional/contact.json      Profile tab: contact details and standard application answers (work authorization,
-                                 sponsorship, startDate, relocation, travel, vaccinated, driversLicense, gender, race, veteran and disability
-                                 status, skills as a list of strings sorted alphabetically, notes), never printed. Read it before
-                                 filling in a form.
     additional/supervisors.json
     cover-letters/<name>.md      Markdown with YAML front matter
     cover-letters/out/<name>.docx, .pdf   the letter's Word and PDF exports
@@ -48,7 +49,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 
 1. **Read** the base resume (`GET /api/resumes`, then `GET /api/resumes/{id}`) and the job posting.
 2. **Copy, don't overwrite.** `POST /api/resumes {"name":"Acme – Data Analyst","from":"Main Resume"}` copies the
-   resume with its letters and details. Edit the copy. (Or, if the user keeps one resume and versions it, save a
+   resume with its letters and supervisors (the profile is shared, not copied). Edit the copy. (Or, if the user keeps one resume and versions it, save a
    version first — see step 6.)
 3. **Edit** with `PUT /api/resumes/{id}` and the whole document. Keep every existing `id`; supervisors are matched to
    entries by id. Prefer `hidden: true` over deleting a section or entry that doesn't fit this job — it stays
@@ -66,7 +67,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
 6. **Export / snapshot.** `POST /api/resumes/{id}/sync` writes `resume.md` beside every resume and `.docx/.pdf` into the
    `out/` folder beside every resume and letter (`out/resume.pdf`, `cover-letters/out/<name>.pdf`)
    (response `{written, failed}`). When the user sends an application, `POST /api/resumes/{id}/versions {"label":"Sent to Acme"}`
-   freezes the resume, its letters and details, with exports.
+   freezes the resume, its letters and supervisors, with exports (not the shared profile).
 7. **Review before uploading.** You're encouraged to open a copy of the exported PDFs for the user to review
    (`open "<dataDir>/<id>/out/resume.pdf"` and `cover-letters/out/<name>.pdf`, which open in Preview on macOS) before attaching
    them to an application or email.
@@ -80,7 +81,8 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
 | `GET / PUT /api/resumes/{id}`                                                | resume JSON                                                           |
 | `PATCH /api/resumes/{id}` (and `…/letters/{lid}`)                            | `{name}` → rename                                                     |
 | `DELETE /api/resumes/{id}`                                                   | moves to `.trash`                                                     |
-| `GET / PUT /api/resumes/{id}/contact`, `…/supervisors`                       | side files                                                            |
+| `GET / PUT /api/profile`                                                     | profile.json                                                          |
+| `GET / PUT /api/resumes/{id}/supervisors`                                    | side file                                                             |
 | `GET / POST /api/resumes/{id}/letters`, `GET / PUT / DELETE …/letters/{lid}` | letters                                                               |
 | `GET / POST /api/resumes/{id}/versions`                                      | `{label}` → version                                                   |
 | `POST /api/resumes/{id}/versions/{vid}/restore`                              | saves current state first                                             |
@@ -154,6 +156,8 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
   Julia (`GET /api/templates` lists them). Template-specific fields (`icons`, `legend`,
   `compact`, `brackets`) only matter in templates whose `features` (from `/api/templates`) list them — leave them
   alone unless asked.
+- `style.plainLinks: true` prints `[label](url)` links as their plain label in the PDFs (the URL stays in the file and
+  the Word/Markdown exports); contacts stay clickable.
 - The full schema, with every optional field, is `web/src/types.ts` in the app's repository.
 
 **Inline markup** — paragraphs, subtitles, bullets, labels, column lines (and letter paragraphs, bullets, header
@@ -211,7 +215,8 @@ Copying an existing letter (`from`) keeps the user's established header, greetin
 
 ## Writing content
 
-- Only use facts from the user's resume, their side files, or what they tell you. Tailoring means choosing, ordering,
+- Only use facts from the user's resume, their profile (`profile.json`, whose notes list projects and context beyond
+  the resume), their supervisors file, or what they tell you. Tailoring means choosing, ordering,
   rewording and emphasizing — never inventing employers, titles, dates, numbers or skills. Ask when a posting wants
   something the resume doesn't show.
 - Mirror the posting's terms where they truthfully describe the user's work; parsers and recruiters match on them.

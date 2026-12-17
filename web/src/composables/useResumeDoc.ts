@@ -28,7 +28,7 @@ interface DocFile {
 export type ConfirmReload = (file: string) => Promise<boolean>;
 
 /**
- * Loads the resume `id` and its side documents (contact info, supervisors)
+ * Loads the resume `id`, its supervisors and the shared profile
  * from the server and autosaves every change to them, and to the cover letter
  * opened with `setLetter`.
  * Changing `id` saves pending edits to the old resume before the new one loads.
@@ -36,7 +36,7 @@ export type ConfirmReload = (file: string) => Promise<boolean>;
  */
 export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: ConfirmReload) {
   const doc = ref<ResumeDoc | null>(null);
-  const contact = ref<ContactInfo | null>(null);
+  const profile = ref<ContactInfo | null>(null);
   const supervisors = ref<SupervisorsDoc | null>(null);
   const letter = ref<CoverLetter | null>(null);
   /** The open letter's name (its file name, without .json). */
@@ -69,7 +69,8 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   });
   const files: DocFile[] = [
     file("resume.json", doc, api.getResume, api.saveResume),
-    file("contact.json", contact, api.getContact, api.saveContact),
+    // Not the resume's own file, but it saves and reloads the same way.
+    file("profile.json", profile, api.getProfile, (_, json, etag) => api.saveProfile(json, etag)),
     file("supervisors.json", supervisors, api.getSupervisors, api.saveSupervisors),
     // Letters are switched inside the queue (see setLetter), so the id is the one the content was loaded from.
     file(
@@ -227,7 +228,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   /** Closes the documents without saving (their resume was deleted or the data folder changed). */
   function unload() {
     clearTimeout(timer);
-    doc.value = contact.value = supervisors.value = letter.value = null;
+    doc.value = profile.value = supervisors.value = letter.value = null;
     letterId.value = null;
     for (const f of files) {
       f.saved = "";
@@ -248,7 +249,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
       unload();
       target = next;
       return next
-        ? Promise.all([api.getResume(next), api.getContact(next), api.getSupervisors(next)])
+        ? Promise.all([api.getResume(next), api.getProfile(), api.getSupervisors(next)])
         : null;
     });
     loaded
@@ -278,7 +279,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
   watch(id, sync, { immediate: true });
 
   watch(
-    [doc, contact, supervisors, letter],
+    [doc, profile, supervisors, letter],
     () => {
       if (!docId || status.value === "loading") return;
       if (unsaved().length) scheduleSave();
@@ -333,7 +334,7 @@ export function useResumeDoc(id: Readonly<Ref<string | null>>, confirmReload: Co
 
   return {
     doc,
-    contact,
+    profile,
     supervisors,
     letter,
     letterId,

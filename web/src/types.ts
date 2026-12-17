@@ -124,6 +124,8 @@ export interface Style {
   leader: "dotted" | "dashed" | "solid" | "none";
   bullet: "diamonds" | "diamond" | "square" | "disc" | "none";
   paragraphMarker: "chevron" | "none";
+  /** The PDF prints [label](url) links in text as their plain label (contacts stay links). */
+  plainLinks?: boolean;
 }
 
 export interface ResumeDoc {
@@ -188,8 +190,9 @@ export type PageDoc = ResumeDoc | LetterDoc;
 // Side documents: kept in the resume's folder, never printed or exported.
 
 /**
- * contact.json (the Profile tab): personal details and standard answers for
- * filling in applications. Yes/no answers are 'Yes', 'No' or '' (not set).
+ * profile.json in the data folder (the Profile page), shared by every resume:
+ * personal details and standard answers for filling in applications.
+ * Yes/no answers are 'Yes', 'No' or '' (not set).
  */
 export interface ContactInfo {
   firstName: string;
@@ -219,6 +222,10 @@ export interface ContactInfo {
   disabilityStatus: string;
   /** For forms' skills boxes; kept sorted alphabetically. */
   skills: string[];
+  /**
+   * Markdown: for forms' "anything else?" box (projects and context that don't
+   * fit on the resume), and other answers and reminders.
+   */
   notes: string;
 }
 

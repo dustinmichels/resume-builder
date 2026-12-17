@@ -30,7 +30,6 @@ change the folder later with the gear button at the top right.
 | **Content**       | Your name, headline, contact links and sections. Drag the grip to reorder anything                      |
 | **Style**         | Template, accent color, font, text size, margins and markers ([Templates & style](./templates))         |
 | **Cover letters** | Letters for this resume ([Cover letters](./cover-letters))                                              |
-| **Profile**       | Contact details and standard application answers (eligibility, start date, self-ID). Never printed     |
 | **Supervisors**   | Per job: company website and a supervisor (name, position, contact, may we contact?). Never printed     |
 | **Versions**      | Named snapshots of the resume and its letters ([Versions](./files#versions))                            |
 

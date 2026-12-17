@@ -15,9 +15,12 @@ import (
 	"time"
 )
 
-// docLink is a link as written in the resume: the text on the page and where
-// it points.
-type docLink struct{ Label, URL string }
+// docLink is a link as written in the resume: the text on the page, where it
+// points, and whether it is [label](url) markup rather than a contact.
+type docLink struct {
+	Label, URL string
+	Markup     bool
+}
 
 // docLinks lists the resume's links, without repeats: contacts with a URL and
 // [label](url) markup in any field.
@@ -31,13 +34,13 @@ func docLinks(doc Doc) []docLink {
 	if doc.Basics != nil {
 		for _, c := range doc.Basics.Contacts {
 			if strings.TrimSpace(c.Text) != "" && c.URL != "" {
-				add(docLink{c.Text, c.URL})
+				add(docLink{c.Text, c.URL, false})
 			}
 		}
 	}
 	for _, s := range contentPieces(doc) {
 		for _, m := range markupLinkRe.FindAllStringSubmatch(s, -1) {
-			add(docLink{m[1], m[2]})
+			add(docLink{m[1], m[2], true})
 		}
 	}
 	return out
@@ -59,8 +62,15 @@ func linkChecks(doc Doc, pdfURLs []string, inPDF bool) []Check {
 		return nil
 	}
 	l := checkList{group: groupLinks}
+	// With plainLinks the templates print markup links as plain text on purpose.
+	plain := doc.Style != nil && doc.Style.PlainLinks
 	var unclickable []string
+	clickable := len(links)
 	for _, link := range links {
+		skip := plain && link.Markup
+		if skip {
+			clickable--
+		}
 		if problem := urlProblem(link.URL); problem != "" {
 			l.add("warn", "Link won’t open: "+link.URL, problem)
 			continue
@@ -69,16 +79,16 @@ func linkChecks(doc Doc, pdfURLs []string, inPDF bool) []Check {
 			l.add("warn", "Link text names a different address: "+link.Label,
 				fmt.Sprintf("On paper readers see %s, but the link opens %s.", link.Label, link.URL))
 		}
-		if inPDF && !slices.Contains(pdfURLs, link.URL) {
+		if inPDF && !skip && !slices.Contains(pdfURLs, link.URL) {
 			unclickable = append(unclickable, fmt.Sprintf("%s → %s", link.Label, link.URL))
 		}
 	}
-	if inPDF {
+	if inPDF && clickable > 0 {
 		if len(unclickable) > 0 {
-			l.add("warn", fmt.Sprintf("%d of %d links aren’t clickable in the PDF", len(unclickable), len(links)),
+			l.add("warn", fmt.Sprintf("%d of %d links aren’t clickable in the PDF", len(unclickable), clickable),
 				"The template shows these fields as plain text, so the link markup is printed instead:\n"+sample(unclickable))
 		} else {
-			l.add("ok", fmt.Sprintf("All %d links are clickable in the PDF", len(links)), "")
+			l.add("ok", fmt.Sprintf("All %d links are clickable in the PDF", clickable), "")
 		}
 	}
 	return l.checks

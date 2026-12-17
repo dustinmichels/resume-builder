@@ -47,6 +47,18 @@ func TestLinkChecks(t *testing.T) {
 	}
 }
 
+// plainLinks unlinks markup on purpose: those links aren't reported as unclickable, contacts still are.
+func TestLinkChecksPlainLinks(t *testing.T) {
+	doc := linkDoc(t, `{"text": "ada@example.com", "url": "mailto:ada@example.com"}`, `"Built [the map](https://map.dev)"`)
+	doc.Style.PlainLinks = true
+	if got := levelOf(t, linkChecks(doc, []string{"mailto:ada@example.com"}, true), "All 1 links are clickable in the PDF"); got != "ok" {
+		t.Errorf("got %s, want ok", got)
+	}
+	if got := levelOf(t, linkChecks(doc, nil, true), "1 of 1 links aren’t clickable in the PDF"); got != "warn" {
+		t.Errorf("unlinked contact: got %s, want warn", got)
+	}
+}
+
 func TestURLProblem(t *testing.T) {
 	for u, bad := range map[string]bool{
 		"https://ada.dev/x?y=1":       false,

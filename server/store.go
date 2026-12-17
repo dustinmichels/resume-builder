@@ -4,7 +4,8 @@ package main
 // resume, each with its saved versions.
 //
 //	<dataDir>/<resume name>/resume.json
-//	<dataDir>/<resume name>/additional/contact.json, supervisors.json   (side files, optional)
+//	<dataDir>/profile.json   (the Profile page, shared by every resume; optional)
+//	<dataDir>/<resume name>/additional/supervisors.json   (side file, optional)
 //	<dataDir>/<resume name>/cover-letters/<letter name>.md   (see letters.go)
 //	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, additional/…, cover-letters/…   (a snapshot of the above)
 //	<dataDir>/<resume name>/[versions/<version id>/]resume.md, out/resume.docx, .pdf     (exports, see sync.go)
@@ -40,6 +41,7 @@ var starterJSON []byte
 
 const (
 	resumeFile    = "resume.json"
+	profileFile   = "profile.json"
 	versionsDir   = "versions"
 	additionalDir = "additional"
 	trashDir      = ".trash"
@@ -51,7 +53,6 @@ const (
 // URL name they are served under. They are never rendered; they move, go to
 // the trash, get duplicated and are versioned with the resume.
 var sideFiles = map[string]string{
-	"contact":     filepath.Join(additionalDir, "contact.json"),
 	"supervisors": filepath.Join(additionalDir, "supervisors.json"),
 }
 
@@ -807,22 +808,87 @@ func (s *server) getSideFile(name string) http.HandlerFunc {
 	}
 }
 
-// putSideFile saves side file name of a resume. Its content is up to the
-// editor; it only has to be a JSON object.
+// readObject reads the request body as document name, whose content is up to
+// the editor; it only has to be a JSON object.
+func readObject(w http.ResponseWriter, r *http.Request, name string) ([]byte, bool) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return nil, false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		httpError(w, http.StatusBadRequest, fmt.Errorf("%s needs a JSON object", filepath.Base(name)))
+		return nil, false
+	}
+	return raw, true
+}
+
+// putSideFile saves side file name of a resume.
 func (s *server) putSideFile(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
-		if err != nil {
-			httpError(w, http.StatusBadRequest, err)
-			return
+		if raw, ok := readObject(w, r, name); ok {
+			s.writeResumeFile(w, r, name, raw)
 		}
-		var obj map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
-			httpError(w, http.StatusBadRequest, fmt.Errorf("%s needs a JSON object", name))
-			return
-		}
-		s.writeResumeFile(w, r, name, raw)
 	}
+}
+
+// getProfile serves the data folder's profile.json. Until one is saved it
+// reads as the newest additional/contact.json of a resume, where the profile
+// used to be kept, or {}; its ETag is a missing file's either way.
+func (s *server) getProfile(w http.ResponseWriter, r *http.Request) {
+	dir, unlock, ok := s.lockDir(w, false)
+	if !ok {
+		return
+	}
+	defer unlock()
+	b, err := os.ReadFile(filepath.Join(dir, profileFile))
+	w.Header().Set("ETag", fileTag(b))
+	if errors.Is(err, fs.ErrNotExist) {
+		b, err = legacyProfile(dir)
+	}
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeRawJSON(w, http.StatusOK, b)
+}
+
+// legacyProfile is the most recently changed additional/contact.json of the
+// resumes in dir, or {} without one.
+func legacyProfile(dir string) ([]byte, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*", additionalDir, "contact.json"))
+	if err != nil {
+		return nil, err
+	}
+	newest, at := "", time.Time{}
+	for _, p := range paths {
+		if fi, err := os.Stat(p); err == nil && fi.ModTime().After(at) {
+			newest, at = p, fi.ModTime()
+		}
+	}
+	if newest == "" {
+		return []byte("{}\n"), nil
+	}
+	return os.ReadFile(newest)
+}
+
+func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
+	raw, ok := readObject(w, r, profileFile)
+	if !ok {
+		return
+	}
+	pretty, err := indentJSON(raw)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	dir, unlock, ok := s.lockDir(w, true)
+	if !ok {
+		return
+	}
+	defer unlock()
+	writeUnchanged(w, r, filepath.Join(dir, profileFile), pretty)
 }
 
 func (s *server) renameResume(w http.ResponseWriter, r *http.Request) {

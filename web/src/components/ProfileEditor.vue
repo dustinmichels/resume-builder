@@ -6,7 +6,7 @@ import type { ContactInfo } from "../types";
 const profile = defineModel<ContactInfo>({ required: true });
 
 interface Field {
-  key: Exclude<keyof ContactInfo, "skills">;
+  key: Exclude<keyof ContactInfo, "skills" | "notes">;
   label: string;
   type?: string;
   rows?: number;
@@ -98,10 +98,6 @@ const GROUPS: { title: string; hint?: string; skills?: true; fields: Field[] }[]
     hint: "For the skills boxes on application forms. Press Enter or comma to add one; click one to edit it.",
     skills: true,
     fields: [],
-  },
-  {
-    title: "Notes",
-    fields: [{ key: "notes", label: "Other answers and reminders", rows: 4 }],
   },
 ];
 

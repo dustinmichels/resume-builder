@@ -98,7 +98,8 @@ type Style struct {
 	Leader          string  `json:"leader"`
 	Bullet          string  `json:"bullet"`
 	ParagraphMarker string  `json:"paragraphMarker"`
-	Template        string  `json:"template"` // resume template id; "" = classic
+	Template        string  `json:"template"`             // resume template id; "" = classic
+	PlainLinks      bool    `json:"plainLinks,omitempty"` // PDF prints [label](url) markup as its label, unlinked
 }
 
 type Check struct {

@@ -13,6 +13,7 @@ import BasicsEditor from "./components/BasicsEditor.vue";
 import CoverLetterBar from "./components/CoverLetterBar.vue";
 import CoverLetterEditor from "./components/CoverLetterEditor.vue";
 import DownloadMenu, { type DownloadItem } from "./components/DownloadMenu.vue";
+import MarkdownEditor from "./components/MarkdownEditor.vue";
 import PreviewPane from "./components/PreviewPane.vue";
 import ProfileEditor from "./components/ProfileEditor.vue";
 import PromptDialog, { type PromptRequest } from "./components/PromptDialog.vue";
@@ -30,6 +31,7 @@ import { DEBOUNCE_MS as PREVIEW_DEBOUNCE_MS, usePreview } from "./composables/us
 import { provideTemplate } from "./composables/useTemplates";
 import { useUndoHistory } from "./composables/useUndoHistory";
 import { provideReveal } from "./reveal";
+import { matches, normalize, provideSearch } from "./search";
 import type { LetterDoc } from "./types";
 
 const library = useLibrary(
@@ -49,7 +51,7 @@ const library = useLibrary(
 const { settings, resumes, currentId, error: libraryError } = library;
 const {
   doc,
-  contact,
+  profile,
   supervisors,
   letter,
   letterId,
@@ -71,11 +73,12 @@ const PANELS = {
   content: "Content",
   style: "Style",
   letters: "Cover letters",
-  contact: "Profile",
   supervisors: "Supervisors",
   versions: "Versions",
 } as const;
 const panel = shallowRef<keyof typeof PANELS>("content");
+/** The Profile page, shared by every resume, or the open resume's editor and preview. */
+const onProfile = shallowRef(false);
 
 /** The open letter with its resume's name and style, while the Cover letters tab shows it. */
 const letterDoc = computed<LetterDoc | null>(() =>
@@ -105,10 +108,14 @@ const linkChecks = pick(resumeLinks.checks, letterLinks.checks);
 const linkError = pick(resumeLinks.error, letterLinks.error);
 const resumeHistory = useUndoHistory(doc);
 const letterHistory = useUndoHistory(letter);
-const canUndo = pick(resumeHistory.canUndo, letterHistory.canUndo);
-const canRedo = pick(resumeHistory.canRedo, letterHistory.canRedo);
-const undo = () => (onLetter.value ? letterHistory : resumeHistory).undo();
-const redo = () => (onLetter.value ? letterHistory : resumeHistory).redo();
+const profileHistory = useUndoHistory(profile);
+const history = computed(() =>
+  onProfile.value ? profileHistory : onLetter.value ? letterHistory : resumeHistory,
+);
+const canUndo = computed(() => history.value.canUndo.value);
+const canRedo = computed(() => history.value.canRedo.value);
+const undo = () => history.value.undo();
+const redo = () => history.value.redo();
 
 const exportError = shallowRef<string | null>(null);
 const exporting = shallowRef<ExportFormat | null>(null);
@@ -120,6 +127,8 @@ const prompt = shallowRef<PromptRequest | null>(null);
 const sidebar = useTemplateRef<HTMLElement>("sidebar");
 const importInput = useTemplateRef<HTMLInputElement>("importInput");
 const revealing = provideReveal();
+/** Filters the Content panel's cards. */
+const search = provideSearch();
 provideTemplate(() => doc.value?.style);
 const syncing = shallowRef(false);
 /** What the last sync did; cleared once the saved resume changes. */
@@ -154,8 +163,8 @@ const SAVE_KEYS = IS_MAC ? "⌘S" : "Ctrl+S";
 const REVEAL_LABEL = IS_MAC ? "Open in Finder" : "Open folder";
 
 /**
- * Undo/redo keys act on the shown document (the resume, or the letter on the
- * Cover letters tab), also inside its text fields. Fields outside the
+ * Undo/redo keys act on the shown document (the resume, the letter on the
+ * Cover letters tab, or the profile), also inside its text fields. Fields outside the
  * document editors ([data-resume-undo]) and dialogs keep the browser's own undo.
  */
 function onUndoKey(e: KeyboardEvent) {
@@ -285,7 +294,9 @@ const downloadMenuLabel = computed(() => {
  * window, so the stacked narrow layout stays on the preview.
  */
 async function revealInSidebar(path: string) {
+  onProfile.value = false;
   panel.value = path.startsWith("letter.") ? "letters" : "content";
+  search.value = ""; // the revealed value may be filtered out
   revealing.value = path;
   await nextTick();
   revealing.value = null;
@@ -308,6 +319,7 @@ async function revealInSidebar(path: string) {
 }
 
 async function switchResume(id: string) {
+  onProfile.value = false;
   actionError.value = null;
   try {
     await library.switchTo(id);
@@ -453,6 +465,7 @@ function promptSettings() {
   <div v-else class="app">
     <header class="toolbar">
       <ResumeMenu
+        :class="{ dimmed: onProfile }"
         :resumes="resumes"
         :current="currentId"
         @open="library.refresh().catch(() => {})"
@@ -463,6 +476,15 @@ function promptSettings() {
         @rename="promptRename"
         @remove="promptDelete"
       />
+      <button
+        class="page-link"
+        type="button"
+        :aria-pressed="onProfile"
+        title="Your details and standard application answers, shared by every resume"
+        @click="onProfile = !onProfile"
+      >
+        Profile
+      </button>
       <button
         class="icon-btn"
         type="button"
@@ -567,7 +589,28 @@ function promptSettings() {
       </button>
     </header>
 
-    <main class="workspace">
+    <main v-if="onProfile" class="workspace profile-page" data-resume-undo>
+      <div v-if="!profile" class="editor-empty">{{ saveError ?? "Loading profile…" }}</div>
+      <template v-else>
+        <div class="editor-scroll">
+          <p class="hint">
+            Your details and standard answers for filling in applications, shared by every resume.
+            Saved as profile.json in your data folder; not printed or exported.
+          </p>
+          <ProfileEditor v-model="profile" />
+        </div>
+        <section class="editor-scroll profile-notes">
+          <h2 class="group-title">Additional information & notes</h2>
+          <p class="hint">
+            For the "anything else?" box on application forms: projects and context that don't fit on
+            the resume. Also other answers and reminders.
+          </p>
+          <MarkdownEditor v-model="profile.notes" placeholder="Anything else you want at hand" />
+        </section>
+      </template>
+    </main>
+
+    <main v-else class="workspace">
       <aside ref="sidebar" class="editor">
         <div class="editor-tabs" role="tablist" title="Ctrl+Tab / Ctrl+Shift+Tab switch tabs">
           <button
@@ -581,24 +624,36 @@ function promptSettings() {
           </button>
         </div>
 
-        <div v-if="!doc || !contact || !supervisors || !currentId" class="editor-empty">
+        <div v-if="!doc || !supervisors || !currentId" class="editor-empty">
           {{ saveError ?? "Loading resume…" }}
         </div>
 
-        <div v-else-if="panel === 'content'" class="editor-scroll" data-resume-undo>
-          <p class="hint">
-            Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on the page preview to edit
-            it there.
-          </p>
-          <section class="group">
-            <h2 class="group-title">Header</h2>
-            <BasicsEditor v-model="doc.basics" />
-          </section>
-          <section class="group">
-            <h2 class="group-title">Sections</h2>
-            <SectionsEditor v-model="doc.sections" />
-          </section>
-        </div>
+        <template v-else-if="panel === 'content'">
+          <div class="editor-search">
+            <input
+              v-model="search"
+              type="search"
+              class="input"
+              placeholder="Search content"
+              aria-label="Search content"
+              @keydown.esc="search = ''"
+            />
+          </div>
+          <div class="editor-scroll" data-resume-undo>
+            <p v-if="!search" class="hint">
+              Select text and press ⌘B, ⌘I or ⌘K to format. Click anything on the page preview to
+              edit it there.
+            </p>
+            <section v-show="matches(doc.basics, normalize(search))" class="group">
+              <h2 class="group-title">Header</h2>
+              <BasicsEditor v-model="doc.basics" />
+            </section>
+            <section class="group">
+              <h2 class="group-title">Sections</h2>
+              <SectionsEditor v-model="doc.sections" />
+            </section>
+          </div>
+        </template>
 
         <div v-else-if="panel === 'style'" class="editor-scroll" data-resume-undo>
           <section class="group">
@@ -624,14 +679,6 @@ function promptSettings() {
             :remove="removeLetter"
           />
           <CoverLetterEditor v-if="letter" v-model="letter" />
-        </div>
-
-        <div v-else-if="panel === 'contact'" class="editor-scroll">
-          <p class="hint">
-            Your details and standard answers for filling in applications. Saved as
-            additional/contact.json in the resume's folder; not printed or exported.
-          </p>
-          <ProfileEditor v-model="contact" />
         </div>
 
         <div v-else-if="panel === 'supervisors'" class="editor-scroll">
@@ -790,6 +837,35 @@ function promptSettings() {
   grid-template-columns: minmax(420px, 540px) 1fr;
 }
 
+.profile-page > .editor-scroll:first-child {
+  border-right: 1px solid var(--rule);
+}
+
+.profile-notes {
+  background: var(--sunken);
+}
+
+/* The profile is shared; picking a resume still works and goes back to it. */
+.dimmed:not(:has([aria-expanded="true"])) {
+  opacity: 0.45;
+}
+
+.page-link {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-link[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .editor {
   display: flex;
   flex-direction: column;
@@ -817,6 +893,14 @@ function promptSettings() {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
+}
+
+.editor-search {
+  padding: 10px 20px 0;
+}
+
+.editor-search .input {
+  width: 100%;
 }
 
 .editor-scroll {

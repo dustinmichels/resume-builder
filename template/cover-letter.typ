@@ -59,7 +59,7 @@
     } else if c.at(2) != none {
       out.push(emph(rich(c.at(2))))
     } else {
-      let l = link(c.at(4), c.at(3))
+      let l = if st.at("plainLinks", default: false) { c.at(3) } else { link(c.at(4), c.at(3)) }
       out.push(if c.at(3).contains(regex("\s")) { l } else { box(l) })
     }
     pos = m.end

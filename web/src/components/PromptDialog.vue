@@ -15,8 +15,10 @@ export interface PromptRequest {
   /** Defaults to "Cancel". */
   cancelLabel?: string;
   danger?: boolean;
+  /** A checkbox under the answer; its state is passed to `run`. */
+  check?: { label: string; value: boolean };
   /** Runs on confirm; the dialog stays open showing the error if it throws. */
-  run: (value: string) => unknown;
+  run: (value: string, checked: boolean) => unknown;
   /** Runs when the dialog closes without confirming (Cancel, Escape, or another request replacing it). */
   cancel?: () => void;
 }
@@ -30,6 +32,7 @@ const request = defineModel<PromptRequest | null>({ required: true });
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 const input = useTemplateRef<HTMLInputElement>("input");
 const value = shallowRef("");
+const checked = shallowRef(false);
 const busy = shallowRef(false);
 const error = shallowRef<string | null>(null);
 
@@ -44,6 +47,7 @@ watch(request, async (next, previous) => {
     return;
   }
   value.value = next.value ?? "";
+  checked.value = next.check?.value ?? false;
   await nextTick();
   if (!dialog.value?.open) dialog.value?.showModal();
   input.value?.select();
@@ -55,7 +59,7 @@ async function submit() {
   busy.value = true;
   error.value = null;
   try {
-    await current.run(value.value.trim());
+    await current.run(value.value.trim(), checked.value);
     confirmed = current;
     if (request.value === current) request.value = null;
   } catch (e) {
@@ -101,6 +105,10 @@ async function browse() {
           Choose…
         </button>
       </div>
+      <label v-if="request.check" class="check">
+        <input v-model="checked" type="checkbox" />
+        {{ request.check.label }}
+      </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="buttons">
         <button class="btn btn-quiet" type="button" :disabled="busy" @click="request = null">
@@ -160,6 +168,14 @@ form {
 .answer .input {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .buttons {

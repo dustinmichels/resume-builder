@@ -71,6 +71,15 @@ const markers = computed(() => hasFeature(templateOf(style.value), "markers"));
       />
     </label>
 
+    <label class="check">
+      <input
+        type="checkbox"
+        :checked="!style.plainLinks"
+        @change="style.plainLinks = !($event.target as HTMLInputElement).checked || undefined"
+      />
+      Links in text (e.g. company names) are clickable in the PDF
+    </label>
+
     <template v-if="markers">
       <label class="field">
         <span class="field-label">Leader between title and date</span>
@@ -110,6 +119,13 @@ const markers = computed(() => hasFeature(templateOf(style.value), "markers"));
 </template>
 
 <style scoped>
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
 .color {
   display: flex;
   align-items: center;

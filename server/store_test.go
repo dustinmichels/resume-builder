@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type library struct {
@@ -355,28 +356,28 @@ func TestSideFiles(t *testing.T) {
 		}
 		l.call(t, "PUT", "/api/resumes/Nope/"+path, `{}`, 404)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Resume", sideFiles["contact"])); err == nil {
-		t.Fatal("a rejected save wrote contact.json")
+	if _, err := os.Stat(filepath.Join(dir, "Resume", sideFiles["supervisors"])); err == nil {
+		t.Fatal("a rejected save wrote supervisors.json")
 	}
 
-	contact := `{"email":"me@example.com"}`
-	l.call(t, "PUT", "/api/resumes/Resume/contact", contact, 204)
-	if _, err := os.Stat(filepath.Join(dir, "Resume", additionalDir, "contact.json")); err != nil {
+	supervisors := `{"email":"me@example.com"}`
+	l.call(t, "PUT", "/api/resumes/Resume/supervisors", supervisors, 204)
+	if _, err := os.Stat(filepath.Join(dir, "Resume", additionalDir, "supervisors.json")); err != nil {
 		t.Fatal(err)
 	}
-	if got := l.call(t, "GET", "/api/resumes/Resume/contact", "", 200); string(got) != "{\n  \"email\": \"me@example.com\"\n}\n" {
-		t.Fatalf("contact = %q", got)
+	if got := l.call(t, "GET", "/api/resumes/Resume/supervisors", "", 200); string(got) != "{\n  \"email\": \"me@example.com\"\n}\n" {
+		t.Fatalf("supervisors = %q", got)
 	}
 	if got := l.call(t, "GET", "/api/resumes/Resume", "", 200); !bytes.Equal(got, starterJSON) {
-		t.Fatalf("saving contact changed the resume:\n%s", got)
+		t.Fatalf("saving supervisors changed the resume:\n%s", got)
 	}
 
 	// Duplicates take the side files along; a copy of a version gets the
 	// version's, or the current ones for a version without any.
 	var v version
 	decodeInto(t, l.call(t, "POST", "/api/resumes/Resume/versions", `{"label":"v"}`, 201), &v)
-	if _, err := os.Stat(filepath.Join(dir, "Resume", versionsDir, v.ID, sideFiles["contact"])); err != nil {
-		t.Fatalf("version lacks contact.json: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "Resume", versionsDir, v.ID, sideFiles["supervisors"])); err != nil {
+		t.Fatalf("version lacks supervisors.json: %v", err)
 	}
 	legacy := filepath.Join(dir, "Resume", versionsDir, "20200101-000000 legacy")
 	if err := os.MkdirAll(legacy, 0o755); err != nil {
@@ -385,7 +386,7 @@ func TestSideFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(legacy, resumeFile), starterJSON, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	l.call(t, "PUT", "/api/resumes/Resume/contact", `{"email":"new@example.com"}`, 204)
+	l.call(t, "PUT", "/api/resumes/Resume/supervisors", `{"email":"new@example.com"}`, 204)
 	for _, c := range []struct {
 		body  map[string]string
 		email string
@@ -395,15 +396,46 @@ func TestSideFiles(t *testing.T) {
 		{map[string]string{"name": "Legacy", "from": "Resume", "version": "20200101-000000 legacy"}, "new@example.com"},
 	} {
 		id := l.create(t, c.body)
-		if got := l.call(t, "GET", "/api/resumes/"+id+"/contact", "", 200); !strings.Contains(string(got), c.email) {
-			t.Fatalf("%s contact = %q, want %s", id, got, c.email)
-		}
-		if got := l.call(t, "GET", "/api/resumes/"+id+"/supervisors", "", 200); string(got) != "{}\n" {
-			t.Fatalf("%s supervisors = %q", id, got)
+		if got := l.call(t, "GET", "/api/resumes/"+id+"/supervisors", "", 200); !strings.Contains(string(got), c.email) {
+			t.Fatalf("%s supervisors = %q, want %s", id, got, c.email)
 		}
 	}
-	if got := l.call(t, "GET", "/api/resumes/"+l.create(t, map[string]string{"name": "Blank"})+"/contact", "", 200); string(got) != "{}\n" {
-		t.Fatalf("blank resume contact = %q", got)
+	if got := l.call(t, "GET", "/api/resumes/"+l.create(t, map[string]string{"name": "Blank"})+"/supervisors", "", 200); string(got) != "{}\n" {
+		t.Fatalf("blank resume supervisors = %q", got)
+	}
+}
+
+// The profile is one file for the data folder. Until it is first saved it
+// reads as the newest contact.json of a resume, where it used to be kept.
+func TestProfile(t *testing.T) {
+	l := newLibrary(t)
+	dir := l.choose(t)
+	if got := l.call(t, "GET", "/api/profile", "", 200); string(got) != "{}\n" {
+		t.Fatalf("no profile = %q", got)
+	}
+	old := time.Now().Add(-time.Hour)
+	for name, email := range map[string]string{"Resume": "old@example.com", "Other": "new@example.com"} {
+		p := filepath.Join(dir, name, additionalDir, "contact.json")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(`{"email":"`+email+`"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if name == "Resume" {
+			os.Chtimes(p, old, old)
+		}
+	}
+	if got := l.call(t, "GET", "/api/profile", "", 200); !strings.Contains(string(got), "new@example.com") {
+		t.Fatalf("profile from contact.json = %q", got)
+	}
+	l.call(t, "PUT", "/api/profile", "[]", 400)
+	l.call(t, "PUT", "/api/profile", `{"email":"me@example.com"}`, 204)
+	if b, err := os.ReadFile(filepath.Join(dir, profileFile)); err != nil || !strings.Contains(string(b), "me@example.com") {
+		t.Fatalf("profile.json = %q, %v", b, err)
+	}
+	if got := l.call(t, "GET", "/api/profile", "", 200); !strings.Contains(string(got), "me@example.com") {
+		t.Fatalf("saved profile = %q", got)
 	}
 }
 
@@ -421,7 +453,7 @@ func TestSaveConflict(t *testing.T) {
 		l.h.ServeHTTP(rec, req)
 		return rec
 	}
-	for _, target := range []string{"/api/resumes/Resume", "/api/resumes/Resume/contact"} {
+	for _, target := range []string{"/api/resumes/Resume", "/api/resumes/Resume/supervisors", "/api/profile"} {
 		tag := send("GET", target, "", "").Header().Get("ETag")
 		if tag == "" {
 			t.Fatalf("GET %s: no ETag", target)

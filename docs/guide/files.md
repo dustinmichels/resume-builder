@@ -5,13 +5,13 @@ git like any other folder. The folder button in the toolbar opens the current re
 
 ```
 ~/resume-builder/
+  profile.json                                Profile page, shared by every resume
   Resume/
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
     out/
       resume.docx, .pdf                       Word and PDF copies, written by Sync files
     additional/                               details for applications, never printed
-      contact.json                            Profile tab
       supervisors.json                        Supervisors tab
     cover-letters/
       Metro Network Planner.md                a cover letter, in Markdown
@@ -36,7 +36,7 @@ file's version keeps your edits a step back in Undo; keeping your edits saves th
 ## Versions
 
 A version is a named snapshot, for example "Sent to Acme". The **Versions** tab saves one from the resume, its cover
-letters and its contact and supervisor details as last saved, and writes Markdown, Word and PDF copies of the resume
+letters and its supervisor details as last saved, and writes Markdown, Word and PDF copies of the resume
 and each letter inside it. Six months later you can open exactly what you sent.
 
 | Action                  | What happens                                                                                       |
@@ -45,16 +45,19 @@ and each letter inside it. Six months later you can open exactly what you sent.
 | **Copy to new resume**  | Starts a new resume from the version, letters and details included                                 |
 | ×                       | Deletes the version and its copies                                                                 |
 
-Restoring replaces only the resume itself; your letters and contact details stay as they are.
+Restoring replaces only the resume itself; your letters and supervisor details stay as they are.
 
 ## Profile and supervisors
 
-The **Profile** and **Supervisors** tabs hold details job applications ask for that don't belong on the page. Profile
-has your contact details and mailing address, work eligibility and availability (work authorization, sponsorship,
-start date, relocation, travel, vaccination, driver's license), the voluntary self-identification questions (gender, Hispanic or Latino, race,
-veteran and disability status), skills (a list of tags, sorted alphabetically) and notes. Supervisors has, for each job, the
-company's website and a supervisor's name, position, contact details and whether they may be contacted. They autosave with the resume and are
-never rendered or exported.
+The **Profile** page (the Profile button in the toolbar) and the **Supervisors** tab hold details job applications ask
+for that don't belong on the page. The profile is one for all your resumes, saved as `profile.json` in the data folder.
+On the left it has your contact details and mailing address, work eligibility and availability (work authorization,
+sponsorship, start date, relocation, travel, vaccination, driver's license), the voluntary self-identification questions
+(gender, Hispanic or Latino, race, veteran and disability status) and skills (a list of tags, sorted alphabetically); on
+the right, one Markdown field for additional information (for a form's "anything else?" box) and notes. Until you first edit it, it
+shows the newest `additional/contact.json` of your resumes, where older versions kept it. Supervisors has, for each job,
+the company's website and a supervisor's name, position, contact details and whether they may be contacted. Both
+autosave and are never rendered or exported.
 
 Supervisors are matched to entries. If you delete an entry, its supervisor is listed under **No longer in the resume**
 until you remove it.

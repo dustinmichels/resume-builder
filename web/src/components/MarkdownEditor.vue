@@ -22,12 +22,14 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue";
+import { openExternal } from "../desktop";
 import { BULLET, HEADING } from "../letterMarkdown";
 import { richSpans } from "../rich";
 import PromptDialog, { type PromptRequest } from "./PromptDialog.vue";
 
 // A Markdown editor (CodeMirror) that reads like the letter: marks and link
 // addresses are hidden, except around the cursor, and a toolbar sets them.
+// Links open on click while their address is hidden, and on Mod-click always.
 // Undo is left to the app's document history (App.vue onUndoKey).
 const text = defineModel<string>({ required: true });
 const props = defineProps<{ placeholder?: string }>();
@@ -72,6 +74,8 @@ const styled = {
   boldItalic: Decoration.mark({ class: "md-b md-i" }),
   link: Decoration.mark({ class: "md-link" }),
 };
+const openableLink = (url: string) =>
+  Decoration.mark({ class: "md-link md-open", attributes: { title: url } });
 
 // Spans the cursor touches show their marks (faint), as does the cursor's
 // line its prefix; the rest are hidden. Letters are short: the whole text is
@@ -92,8 +96,10 @@ function decorate(v: EditorView): DecorationSet {
       );
     }
     for (const s of richSpans(line.text.slice(body), line.from + body)) {
-      out.push(styled[s.kind].range(s.textFrom, s.textTo));
-      const mark = touched(s.from, s.to) ? faint : hidden;
+      const shown = touched(s.from, s.to);
+      const deco = s.kind === "link" && !shown ? openableLink(s.url!) : styled[s.kind];
+      out.push(deco.range(s.textFrom, s.textTo));
+      const mark = shown ? faint : hidden;
       out.push(mark.range(s.from, s.textFrom), mark.range(s.textTo, s.to));
     }
   }
@@ -112,6 +118,23 @@ const livePreview = ViewPlugin.fromClass(
   },
   { decorations: (p) => p.decorations },
 );
+
+const openLinks = EditorView.domEventHandlers({
+  mousedown(e, v) {
+    if (e.button !== 0 || e.shiftKey) return false;
+    const mod = e.metaKey || e.ctrlKey;
+    if (!mod && !(e.target instanceof Element && e.target.closest(".md-open"))) return false;
+    const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
+    if (pos === null) return false;
+    const link = spansOf(v.state.doc.lineAt(pos)).find(
+      (s) => s.kind === "link" && s.textFrom <= pos && pos <= s.textTo,
+    );
+    if (!link) return false;
+    e.preventDefault();
+    openExternal(link.url!);
+    return true;
+  },
+});
 
 // The line of a value opened on the page preview, flashed like the sidebar's
 // fields (.revealed); null clears it.
@@ -256,6 +279,7 @@ onMounted(() => {
       markdown(),
       flashField,
       livePreview,
+      openLinks,
       EditorView.lineWrapping,
       placeholderText(props.placeholder ?? ""),
       keymap.of([
@@ -447,6 +471,10 @@ defineExpose({
 .md-editor :deep(.md-link) {
   color: var(--accent);
   text-decoration: underline;
+}
+
+.md-editor :deep(.md-open) {
+  cursor: pointer;
 }
 
 .md-editor :deep(.md-h) {

@@ -16,7 +16,7 @@ func TestSyncFiles(t *testing.T) {
 	l := newLibrary(t)
 	rdir := filepath.Join(l.choose(t), "Resume")
 	l.call(t, "POST", "/api/resumes/Resume/letters", `{"name":"Acme","letter":`+testLetter+`}`, 201)
-	l.call(t, "PUT", "/api/resumes/Resume/contact", `{"email":"me@example.com"}`, 204)
+	l.call(t, "PUT", "/api/resumes/Resume/supervisors", `{"supervisors":[]}`, 204)
 
 	// Saving a version snapshots the resume, its side files and its letters,
 	// and writes the exports of the resume and letters inside it.
@@ -30,7 +30,7 @@ func TestSyncFiles(t *testing.T) {
 	}
 	vdir := filepath.Join(rdir, versionsDir, v.ID)
 	for name, prefix := range map[string]string{
-		resumeFile: "{", sideFiles["contact"]: "{", "cover-letters/Acme.md": "---\n",
+		resumeFile: "{", sideFiles["supervisors"]: "{", "cover-letters/Acme.md": "---\n",
 		"resume.md": "# ", "out/resume.pdf": "%PDF-", "out/resume.docx": "PK",
 		"cover-letters/out/Acme.pdf": "%PDF-", "cover-letters/out/Acme.docx": "PK",
 	} {

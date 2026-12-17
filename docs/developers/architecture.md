@@ -54,7 +54,8 @@ Two kinds of checks run separately so they never hold up a render: screen-reader
 | `GET`/`POST /api/resumes`, `GET`/`PUT`/`PATCH`/`DELETE /api/resumes/{id}` | Resumes                    |
 | `/api/resumes/{id}/versions[/{vid}[/restore]]`               | Versions                                |
 | `/api/resumes/{id}/letters[/{lid}]`                          | Cover letters                           |
-| `GET`/`PUT /api/resumes/{id}/contact`, `/supervisors`         | Contact and supervisors side files      |
+| `GET`/`PUT /api/profile`                                     | The Profile page (`profile.json`)       |
+| `GET`/`PUT /api/resumes/{id}/supervisors`                    | Supervisors side file                   |
 | `POST /api/resumes/{id}/sync`, `/reveal`                     | Sync files, open folder                 |
 | `GET /api/templates`                                         | Templates and their icon sets           |
 | `POST /api/preview`, `/a11y`, `/links`, `/pdf`, `/docx`, `/md`        | Resume render, checks and exports       |

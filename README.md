@@ -143,12 +143,12 @@ Everything lives in plain files in the data folder, so it can be backed up, sync
 
 ```
 ~/resume-builder/
+  profile.json                                your details for applications (Profile page), shared by every resume
   Resume/
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
     out/resume.docx, .pdf                     Word and PDF copies, written by Sync files
     additional/                               supporting details, never printed
-      contact.json                            your contact details (Contact tab)
       supervisors.json                        a supervisor per job (Supervisors tab)
     cover-letters/
       MPO Data Analyst.md                     a cover letter, in Markdown (Cover letters tab)
@@ -180,11 +180,14 @@ template (for a letter, also the `resume.json` beside its folder, whose name and
 and the rest still sync. Deleting a version or letter deletes its copies. The button reads **Files synced** until the
 resume next changes.
 
-`additional/contact.json` and `additional/supervisors.json` hold details for job applications that don't belong on the page: your name,
-email, phone and mailing address, and for each entry a supervisor's name, position, email, phone, mailing address and whether they may be contacted. They are
-written only once you fill something in, autosave with the resume, and are never rendered or exported. They move,
-duplicate, go to `.trash` and are saved in versions with their resume. Restoring a version leaves them as they are; a
-copy of a version gets the version's (or, for a version with neither these nor letters, the current ones). Supervisors are matched to entries by the entry's `id`; each
+`profile.json` (the Profile page: your contact details, standard application answers, and one Markdown field for a
+form's "anything else?" box and notes) is one file
+for the whole data folder; until it is first saved it reads as the newest `additional/contact.json` of a resume, where
+older versions kept it. `additional/supervisors.json` holds, for each entry, a supervisor's name, position, email, phone,
+mailing address and whether they may be contacted. Both are written only once you fill something in, autosave, and are
+never rendered or exported. The supervisors file moves, duplicates, goes to `.trash` and is saved in versions with its
+resume. Restoring a version leaves it as it is; a copy of a version gets the version's (or, for a version with neither
+it nor letters, the current one). Supervisors are matched to entries by the entry's `id`; each
 also records the entry's title and organization (`job`), so one whose entry you delete is still listed, under
 **No longer in the resume**, until you remove it.
 

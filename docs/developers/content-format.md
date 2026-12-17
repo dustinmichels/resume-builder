@@ -59,6 +59,8 @@ Paragraphs, subtitles, bullets, labels and column lines (and a letter's paragrap
 | `[label](https://…)`   | a link           |
 
 Everything else is literal text, so `#`, `$` and `@` are safe. Other fields (names, dates, locations) are plain.
+`style.plainLinks: true` prints these links as their plain label in the resume's and its letters' PDFs; contacts stay
+links.
 
 ## Icons
 

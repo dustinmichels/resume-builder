@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue";
+import {
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
+import { useStyle } from "../composables/useTemplates";
 import { escapeHtml, htmlToRich, richToHtml } from "../rich";
 import PromptDialog, { type PromptRequest } from "./PromptDialog.vue";
 
@@ -14,6 +22,7 @@ const emit = defineEmits<{ enter: []; "backspace-empty": [] }>();
 
 const el = useTemplateRef<HTMLDivElement>("el");
 const prompt = shallowRef<PromptRequest | null>(null);
+const style = useStyle();
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
@@ -21,7 +30,8 @@ const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 // user types it already serializes to the model, so the caret never jumps.
 function render() {
   const node = el.value;
-  if (node && htmlToRich(node) !== model.value) node.innerHTML = richToHtml(model.value);
+  if (node && htmlToRich(node) !== model.value)
+    node.innerHTML = richToHtml(model.value);
 }
 onMounted(render);
 watch(model, render);
@@ -31,7 +41,8 @@ function sync() {
   if (!node) return;
   const value = htmlToRich(node);
   // Drop a leftover <br> so :empty shows the placeholder.
-  if (value === "" && node.textContent === "" && node.firstChild) node.replaceChildren();
+  if (value === "" && node.textContent === "" && node.firstChild)
+    node.replaceChildren();
   if (value !== model.value) model.value = value;
   updateActive();
 }
@@ -60,6 +71,7 @@ function editLink() {
   const anchor = anchorAt(sel.anchorNode);
   if (anchor && sel.isCollapsed) sel.selectAllChildren(anchor);
   const range = sel.getRangeAt(0).cloneRange();
+  const st = style();
   prompt.value = {
     title: anchor ? "Edit link" : "Add link",
     message: anchor ? "Leave the address empty to remove the link." : undefined,
@@ -67,10 +79,17 @@ function editLink() {
     placeholder: "https://…",
     optional: true,
     confirmLabel: anchor ? "Save" : "Add link",
+    // A resume-wide setting (style.plainLinks), offered where links are made.
+    check: st && {
+      label:
+        "Clickable in the PDF (applies to every link in this resume’s text)",
+      value: !st.plainLinks,
+    },
     // Applied once the dialog has closed (a macrotask after Vue's updates): the
     // page behind a modal dialog is inert, so it can't take focus or edits.
-    run: (url) =>
+    run: (url, clickable) =>
       setTimeout(() => {
+        if (st) st.plainLinks = clickable ? undefined : true;
         node.focus({ preventScroll: true });
         sel.removeAllRanges();
         sel.addRange(range);
@@ -91,7 +110,8 @@ function onKeydown(e: KeyboardEvent) {
   if (e.isComposing) return;
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
     const key = e.key.toLowerCase();
-    if (key === "b" || key === "i" || key === "k" || key === "u") e.preventDefault();
+    if (key === "b" || key === "i" || key === "k" || key === "u")
+      e.preventDefault();
     if (key === "b") format("bold");
     else if (key === "i") format("italic");
     else if (key === "k") editLink();
@@ -126,7 +146,9 @@ function updateActive() {
 onMounted(() => {
   if (toolbar) document.addEventListener("selectionchange", updateActive);
 });
-onBeforeUnmount(() => document.removeEventListener("selectionchange", updateActive));
+onBeforeUnmount(() =>
+  document.removeEventListener("selectionchange", updateActive),
+);
 
 function focus(atEnd = true, preventScroll = false) {
   const node = el.value;

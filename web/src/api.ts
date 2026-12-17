@@ -139,16 +139,19 @@ export const api = {
   },
 
   /** Files the resume never saved read as defaults. */
-  async getContact(id: string): Promise<Loaded<ContactInfo>> {
-    const { value, etag } = await load<Partial<ContactInfo>>(`${resumePath(id)}/contact`);
+  async getProfile(): Promise<Loaded<ContactInfo>> {
+    const { value, etag } = await load<Partial<ContactInfo>>("/api/profile");
     // Older files kept skills as one comma-separated string.
     const skills: unknown = value.skills;
     if (typeof skills === "string") value.skills = skills.split(",").map((s) => s.trim()).filter(Boolean);
     if (value.skills) sortSkills(value.skills);
-    return { value: { ...newContactInfo(), ...value }, etag };
+    // Older files kept the "anything else?" text apart from the notes.
+    const { additionalInfo, ...rest } = value as Partial<ContactInfo> & { additionalInfo?: string };
+    if (additionalInfo) rest.notes = [additionalInfo, rest.notes].filter(Boolean).join("\n\n");
+    return { value: { ...newContactInfo(), ...rest }, etag };
   },
-  async saveContact(id: string, json: string, etag: string | null): Promise<string | null> {
-    return store(`${resumePath(id)}/contact`, json, etag);
+  async saveProfile(json: string, etag: string | null): Promise<string | null> {
+    return store("/api/profile", json, etag);
   },
   async getSupervisors(id: string): Promise<Loaded<SupervisorsDoc>> {
     const { value, etag } = await load<Partial<SupervisorsDoc>>(`${resumePath(id)}/supervisors`);
