@@ -35,6 +35,7 @@ Two kinds of checks run separately so they never hold up a render: screen-reader
 | `main.go`                     | Flags, routes, preview and PDF handlers                                      |
 | `store.go`                    | Data folder, resumes, versions, side files, trash                            |
 | `letters.go`                  | Cover letters                                                                |
+| `transcripts.go`              | Transcripts (PDFs)                                                           |
 | `render.go`                   | Running Typst                                                                |
 | `fields.go`                   | Field markers → click-to-edit boxes                                           |
 | `checks.go`, `a11y.go`, `dates.go`, `links.go` | The readability checks                                      |
@@ -55,6 +56,7 @@ Two kinds of checks run separately so they never hold up a render: screen-reader
 | `/api/resumes/{id}/versions[/{vid}[/restore]]`               | Versions                                |
 | `/api/resumes/{id}/letters[/{lid}]`                          | Cover letters                           |
 | `GET`/`PUT /api/profile`                                     | The Profile page (`profile.json`)       |
+| `GET`/`POST /api/transcripts`, `GET`/`DELETE /api/transcripts/{id}` | The Transcripts page (PDFs)      |
 | `GET`/`PUT /api/resumes/{id}/supervisors`                    | Supervisors side file                   |
 | `POST /api/resumes/{id}/sync`, `/reveal`                     | Sync files, open folder                 |
 | `GET /api/templates`                                         | Templates and their icon sets           |

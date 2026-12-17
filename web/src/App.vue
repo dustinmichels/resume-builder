@@ -23,6 +23,7 @@ import SetupScreen from "./components/SetupScreen.vue";
 import StyleEditor from "./components/StyleEditor.vue";
 import TemplateGallery from "./components/TemplateGallery.vue";
 import SupervisorsEditor from "./components/SupervisorsEditor.vue";
+import TranscriptsPage from "./components/TranscriptsPage.vue";
 import VersionsPanel from "./components/VersionsPanel.vue";
 import { useCoverLetters } from "./composables/useCoverLetters";
 import { useLibrary } from "./composables/useLibrary";
@@ -77,8 +78,11 @@ const PANELS = {
   versions: "Versions",
 } as const;
 const panel = shallowRef<keyof typeof PANELS>("content");
-/** The Profile page, shared by every resume, or the open resume's editor and preview. */
-const onProfile = shallowRef(false);
+/** The Profile or Transcripts page, shared by every resume, or the open resume's editor and preview. */
+const page = shallowRef<"resume" | "profile" | "transcripts">("resume");
+const onProfile = computed(() => page.value === "profile");
+const togglePage = (p: "profile" | "transcripts") =>
+  (page.value = page.value === p ? "resume" : p);
 
 /** The open letter with its resume's name and style, while the Cover letters tab shows it. */
 const letterDoc = computed<LetterDoc | null>(() =>
@@ -109,13 +113,20 @@ const linkError = pick(resumeLinks.error, letterLinks.error);
 const resumeHistory = useUndoHistory(doc);
 const letterHistory = useUndoHistory(letter);
 const profileHistory = useUndoHistory(profile);
+// Transcripts have nothing to undo; the hidden resume mustn't change behind them.
 const history = computed(() =>
-  onProfile.value ? profileHistory : onLetter.value ? letterHistory : resumeHistory,
+  page.value === "transcripts"
+    ? null
+    : onProfile.value
+      ? profileHistory
+      : onLetter.value
+        ? letterHistory
+        : resumeHistory,
 );
-const canUndo = computed(() => history.value.canUndo.value);
-const canRedo = computed(() => history.value.canRedo.value);
-const undo = () => history.value.undo();
-const redo = () => history.value.redo();
+const canUndo = computed(() => !!history.value?.canUndo.value);
+const canRedo = computed(() => !!history.value?.canRedo.value);
+const undo = () => history.value?.undo();
+const redo = () => history.value?.redo();
 
 const exportError = shallowRef<string | null>(null);
 const exporting = shallowRef<ExportFormat | null>(null);
@@ -294,7 +305,7 @@ const downloadMenuLabel = computed(() => {
  * window, so the stacked narrow layout stays on the preview.
  */
 async function revealInSidebar(path: string) {
-  onProfile.value = false;
+  page.value = "resume";
   panel.value = path.startsWith("letter.") ? "letters" : "content";
   search.value = ""; // the revealed value may be filtered out
   revealing.value = path;
@@ -319,7 +330,7 @@ async function revealInSidebar(path: string) {
 }
 
 async function switchResume(id: string) {
-  onProfile.value = false;
+  page.value = "resume";
   actionError.value = null;
   try {
     await library.switchTo(id);
@@ -465,7 +476,7 @@ function promptSettings() {
   <div v-else class="app">
     <header class="toolbar">
       <ResumeMenu
-        :class="{ dimmed: onProfile }"
+        :class="{ dimmed: page !== 'resume' }"
         :resumes="resumes"
         :current="currentId"
         @open="library.refresh().catch(() => {})"
@@ -481,9 +492,18 @@ function promptSettings() {
         type="button"
         :aria-pressed="onProfile"
         title="Your details and standard application answers, shared by every resume"
-        @click="onProfile = !onProfile"
+        @click="togglePage('profile')"
       >
         Profile
+      </button>
+      <button
+        class="page-link"
+        type="button"
+        :aria-pressed="page === 'transcripts'"
+        title="Your transcripts and other PDFs for applications, shared by every resume"
+        @click="togglePage('transcripts')"
+      >
+        Transcripts
       </button>
       <button
         class="icon-btn"
@@ -609,6 +629,8 @@ function promptSettings() {
         </section>
       </template>
     </main>
+
+    <TranscriptsPage v-else-if="page === 'transcripts'" />
 
     <main v-else class="workspace">
       <aside ref="sidebar" class="editor">

@@ -34,6 +34,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
                                  gender, race, veteran and disability status, skills as a list of strings sorted
                                  alphabetically, notes in Markdown: text for "anything else?" boxes plus reminders), never
                                  printed. Read it before filling in a form; update it with GET/PUT /api/profile.
+  transcripts/<name>.pdf         Transcripts page, one for all resumes: transcripts and other PDFs for applications
   <Resume name>/                 folder name = resume id = name shown in the editor
     resume.json
     resume.md                    Markdown export, written by sync
@@ -82,6 +83,7 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
 | `PATCH /api/resumes/{id}` (and `…/letters/{lid}`)                            | `{name}` → rename                                                     |
 | `DELETE /api/resumes/{id}`                                                   | moves to `.trash`                                                     |
 | `GET / PUT /api/profile`                                                     | profile.json                                                          |
+| `GET / POST /api/transcripts` (`?name=`, PDF body), `GET / DELETE …/{id}`    | transcripts → `{id}`                                                  |
 | `GET / PUT /api/resumes/{id}/supervisors`                                    | side file                                                             |
 | `GET / POST /api/resumes/{id}/letters`, `GET / PUT / DELETE …/letters/{lid}` | letters                                                               |
 | `GET / POST /api/resumes/{id}/versions`                                      | `{label}` → version                                                   |

@@ -157,6 +157,20 @@ export const api = {
   async saveProfile(json: string, etag: string | null): Promise<string | null> {
     return store("/api/profile", json, etag);
   },
+  /** Newest first. */
+  async listTranscripts(): Promise<DocSummary[]> {
+    return fetchJSON("/api/transcripts");
+  },
+  /** Adds a PDF; the server makes the name unique and returns the final id. */
+  async addTranscript(file: File): Promise<string> {
+    const path = `/api/transcripts?name=${encodeURIComponent(file.name)}`;
+    return (await fetchJSON(path, { method: "POST", body: file })).id;
+  },
+  transcriptURL: (id: string) => `/api/transcripts/${encodeURIComponent(id)}`,
+  /** Moves the transcript into the data folder's .trash. */
+  async deleteTranscript(id: string): Promise<void> {
+    await request(api.transcriptURL(id), { method: "DELETE" });
+  },
   async getSupervisors(id: string): Promise<Loaded<SupervisorsDoc>> {
     const { value, etag } = await load<Partial<SupervisorsDoc>>(`${resumePath(id)}/supervisors`);
     const { supervisors = [], ...rest } = value;

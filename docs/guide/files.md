@@ -6,6 +6,8 @@ git like any other folder. The folder button in the toolbar opens the current re
 ```
 ~/resume-builder/
   profile.json                                Profile page, shared by every resume
+  transcripts/
+    Carleton Transcript.pdf                   Transcripts page, shared by every resume
   Resume/
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
@@ -62,7 +64,14 @@ autosave and are never rendered or exported.
 Supervisors are matched to entries. If you delete an entry, its supervisor is listed under **No longer in the resume**
 until you remove it.
 
+## Transcripts
+
+The **Transcripts** page (the Transcripts button in the toolbar) keeps PDFs applications ask for, such as transcripts
+and course descriptions, in the data folder's `transcripts` folder. Add PDFs with **+ Add PDF** or by dropping them on
+the page; click one to preview it. A PDF with the same name as one already there gets a number added.
+
 ## Deleting
 
-Deleting a resume moves its folder, versions included, into `.trash`. Deleting a cover letter moves the letter alone.
+Deleting a resume moves its folder, versions included, into `.trash`. Deleting a cover letter or a transcript moves the
+file alone.
 Empty `.trash` by hand when you no longer need what's in it.

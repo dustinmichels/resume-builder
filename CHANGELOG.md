@@ -7,6 +7,8 @@
   pronouns), Work eligibility & availability, Voluntary self-identification (with the usual form wordings offered),
   Skills (sorted, clickable tags) — on the left, and on the right one Markdown field for additional information (a
   form's "anything else?" box) and notes.
+- **Transcripts page**: add PDFs (button or drag and drop) to a `transcripts` folder in the data folder, shared by
+  every resume, and preview them in the app; deleting moves them to `.trash`.
 - **Links in text can be left out of the PDF**: a "Clickable in the PDF" box in the link dialog (and in Style) prints
   `[label](url)` links, such as a linked company name, as plain text while keeping the address in the file; contact
   links stay clickable. A link icon at the end of an entry's subtitle links the whole subtitle (e.g. to the company).

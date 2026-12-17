@@ -5,6 +5,7 @@ package main
 //
 //	<dataDir>/<resume name>/resume.json
 //	<dataDir>/profile.json   (the Profile page, shared by every resume; optional)
+//	<dataDir>/transcripts/<name>.pdf   (the Transcripts page, see transcripts.go)
 //	<dataDir>/<resume name>/additional/supervisors.json   (side file, optional)
 //	<dataDir>/<resume name>/cover-letters/<letter name>.md   (see letters.go)
 //	<dataDir>/<resume name>/versions/<YYYYMMDD-HHMMSS>[ <label>]/resume.json, additional/…, cover-letters/…   (a snapshot of the above)

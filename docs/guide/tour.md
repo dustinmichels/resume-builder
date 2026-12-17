@@ -16,6 +16,7 @@ change the folder later with the gear button at the top right.
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Resume name ▾**         | Switch resumes, or **New resume…**, **Import JSON…**, **Duplicate…**, **Rename…**, **Delete…**     |
 | **Profile**               | Your details for job applications, shared by every resume; click again to return ([more](./files#profile-and-supervisors)) |
+| **Transcripts**           | Your transcripts and other PDFs for applications: add, preview, delete ([more](./files#transcripts)) |
 | Folder button             | Open the resume's folder in Finder (Explorer on Windows)                                           |
 | **Saved**                 | Save status. Edits autosave a moment after you stop typing                                         |
 | **Sync files**            | Write Markdown, Word and PDF copies next to the resume ([more](./downloads#sync-files))            |
