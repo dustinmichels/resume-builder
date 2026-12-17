@@ -18,6 +18,7 @@ const emit = defineEmits<{
   import: [];
   duplicate: [];
   rename: [];
+  star: [id: string, starred: boolean];
   remove: [];
 }>();
 
@@ -86,21 +87,31 @@ function choose(action: () => void) {
         @keydown.enter.prevent="onEnter"
       />
       <div class="list">
-        <button
-          v-for="r in matches"
-          :key="r.id"
-          class="item resume"
-          type="button"
-          role="menuitemradio"
-          :aria-checked="r.id === current"
-          @click="choose(() => emit('select', r.id))"
-        >
-          <span class="check" aria-hidden="true">{{ r.id === current ? "✓" : "" }}</span>
-          <span class="resume-name">{{ r.id }}</span>
-          <span class="modified" :title="new Date(r.modified).toLocaleString()">{{
-            formatRelative(r.modified)
-          }}</span>
-        </button>
+        <div v-for="r in matches" :key="r.id" class="row">
+          <button
+            class="item resume"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="r.id === current"
+            @click="choose(() => emit('select', r.id))"
+          >
+            <span class="check" aria-hidden="true">{{ r.id === current ? "✓" : "" }}</span>
+            <span class="resume-name">{{ r.id }}</span>
+            <span class="modified" :title="new Date(r.modified).toLocaleString()">{{
+              formatRelative(r.modified)
+            }}</span>
+          </button>
+          <button
+            class="star"
+            type="button"
+            :aria-pressed="!!r.starred"
+            :aria-label="`Star ${r.id}`"
+            :title="r.starred ? 'Unstar' : 'Star: keep at the top'"
+            @click="emit('star', r.id, !r.starred)"
+          >
+            {{ r.starred ? "★" : "☆" }}
+          </button>
+        </div>
         <button
           v-if="canCreate"
           class="item"
@@ -224,6 +235,38 @@ function choose(action: () => void) {
 
 .item:hover {
   background: var(--sunken);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row .item {
+  flex: 1;
+  min-width: 0;
+}
+
+.star {
+  flex: none;
+  /* clear of the list's overlay scrollbar, which takes the clicks */
+  margin-right: 10px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.star:hover {
+  background: var(--sunken);
+}
+
+.star[aria-pressed="true"] {
+  color: var(--accent);
 }
 
 .item.danger {

@@ -344,6 +344,8 @@ export interface DocSummary {
   id: string;
   /** RFC 3339 */
   modified: string;
+  /** Resumes only. */
+  starred?: boolean;
 }
 
 /** A named snapshot of a resume. */

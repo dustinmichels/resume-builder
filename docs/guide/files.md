@@ -11,6 +11,7 @@ git like any other folder. The folder button in the toolbar opens the current re
   Resume/
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
+    starred                                   empty file: the resume is starred, listed first
     out/
       resume.docx, .pdf                       Word and PDF copies, written by Sync files
     additional/                               details for applications, never printed
@@ -61,7 +62,7 @@ shows the newest `additional/contact.json` of your resumes, where older versions
 the company's website and a supervisor's name, position, contact details and whether they may be contacted. Both
 autosave and are never rendered or exported.
 
-Supervisors are matched to entries. If you delete an entry, its supervisor is listed under **No longer in the resume**
+Supervisors are matched to entries; an entry can have more than one. If you delete an entry, its supervisor is listed under **No longer in the resume**
 until you remove it.
 
 ## Transcripts

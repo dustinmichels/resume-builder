@@ -42,6 +42,7 @@ var starterJSON []byte
 
 const (
 	resumeFile    = "resume.json"
+	starFile      = "starred" // empty marker: the resume is starred
 	profileFile   = "profile.json"
 	versionsDir   = "versions"
 	additionalDir = "additional"
@@ -81,6 +82,7 @@ func settingsFor(dataDir string) settings {
 type summary struct {
 	ID       string    `json:"id"`
 	Modified time.Time `json:"modified"`
+	Starred  bool      `json:"starred,omitempty"` // resumes only
 }
 
 // newestFirst sorts by modification time, newest first, then by id.
@@ -295,10 +297,22 @@ func listResumes(dir string) ([]summary, error) {
 		if err != nil || !fi.Mode().IsRegular() {
 			continue
 		}
-		out = append(out, summary{ID: e.Name(), Modified: fi.ModTime()})
+		starred := exists(filepath.Join(dir, e.Name(), starFile))
+		out = append(out, summary{ID: e.Name(), Modified: fi.ModTime(), Starred: starred})
 	}
 	newestFirst(out)
+	// Starred first; the sort is stable, so each group stays newest first.
+	slices.SortStableFunc(out, func(a, b summary) int {
+		return cmp.Compare(boolInt(b.Starred), boolInt(a.Starred))
+	})
 	return out, nil
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // newFolder creates folder path holding files, keyed by their path in it
@@ -934,6 +948,31 @@ func (s *server) renameResume(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, map[string]string{"id": newID})
+}
+
+// setStar stars (PUT) or unstars (DELETE) a resume.
+func (s *server) setStar(w http.ResponseWriter, r *http.Request) {
+	dir, unlock, ok := s.lockDir(w, true)
+	if !ok {
+		return
+	}
+	defer unlock()
+	rdir, ok := resumeDir(w, dir, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	p := filepath.Join(rdir, starFile)
+	var err error
+	if r.Method == http.MethodPut {
+		err = os.WriteFile(p, nil, 0o644)
+	} else if err = os.Remove(p); errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) deleteResume(w http.ResponseWriter, r *http.Request) {

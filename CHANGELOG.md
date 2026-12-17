@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- **Star resumes** from the resume menu (☆ beside each one) to keep them at the top of the list; a star is an empty
+  `starred` file in the resume's folder, kept on rename and not copied by Duplicate.
 - **Profile is its own page**, opened from the toolbar and shared by every resume (`profile.json` in the data folder,
   started from the newest resume's `additional/contact.json`): fields in sections — Contact (now with
   pronouns), Work eligibility & availability, Voluntary self-identification (with the usual form wordings offered),
@@ -12,7 +14,8 @@
 - **Links in text can be left out of the PDF**: a "Clickable in the PDF" box in the link dialog (and in Style) prints
   `[label](url)` links, such as a linked company name, as plain text while keeping the address in the file; contact
   links stay clickable. A link icon at the end of an entry's subtitle links the whole subtitle (e.g. to the company).
-- **Supervisors has a Company website field** for each job, for application forms that ask for one.
+- **Supervisors has a Company website field** for each job, for application forms that ask for one, and a job can
+  have more than one supervisor (the tab used to show only the last one per job).
 - **Links in Markdown fields open on click** (profile notes, cover letters), in a new tab or, in the Mac app, the
   default browser; ⌘/Ctrl-click opens a link while its address is shown for editing.
 - **Keyboard shortcuts**: Ctrl+Tab / Ctrl+Shift+Tab cycle the sidebar tabs (in the Mac app; browsers keep these keys),

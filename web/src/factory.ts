@@ -219,9 +219,8 @@ export function newCoverLetter(resume: ResumeDoc): CoverLetter {
       paragraph(LOREM),
     ],
     closing: "Sincerely,",
-    style:
-      hasFeature(templateOf(resume.style), "letterInResumeFont")
-        ? { font: resume.style.font, fontSize: 10.5 }
-        : { font: "Libertinus Serif", fontSize: 12 },
+    style: hasFeature(templateOf(resume.style), "letterInResumeFont")
+      ? { font: resume.style.font, fontSize: 10.5 }
+      : { font: "Libertinus Serif", fontSize: 12 },
   };
 }

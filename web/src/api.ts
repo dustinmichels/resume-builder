@@ -104,7 +104,7 @@ export const api = {
     return fetchJSON("/api/templates");
   },
 
-  /** Most recently modified first. */
+  /** Starred first, then most recently modified first. */
   async listResumes(): Promise<DocSummary[]> {
     return fetchJSON("/api/resumes");
   },
@@ -132,6 +132,9 @@ export const api = {
   /** Returns the new id. */
   async renameResume(id: string, name: string): Promise<string> {
     return (await fetchJSON(resumePath(id), send("PATCH", JSON.stringify({ name })))).id;
+  },
+  async setStarred(id: string, starred: boolean): Promise<void> {
+    await request(`${resumePath(id)}/star`, { method: starred ? "PUT" : "DELETE" });
   },
   /** Moves the resume folder into the data folder's .trash. */
   async deleteResume(id: string): Promise<void> {

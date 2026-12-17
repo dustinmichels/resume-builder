@@ -81,8 +81,7 @@ const panel = shallowRef<keyof typeof PANELS>("content");
 /** The Profile or Transcripts page, shared by every resume, or the open resume's editor and preview. */
 const page = shallowRef<"resume" | "profile" | "transcripts">("resume");
 const onProfile = computed(() => page.value === "profile");
-const togglePage = (p: "profile" | "transcripts") =>
-  (page.value = page.value === p ? "resume" : p);
+const togglePage = (p: "profile" | "transcripts") => (page.value = page.value === p ? "resume" : p);
 
 /** The open letter with its resume's name and style, while the Cover letters tab shows it. */
 const letterDoc = computed<LetterDoc | null>(() =>
@@ -339,6 +338,15 @@ async function switchResume(id: string) {
   }
 }
 
+async function starResume(id: string, starred: boolean) {
+  actionError.value = null;
+  try {
+    await library.setStarred(id, starred);
+  } catch (e) {
+    actionError.value = `Could not ${starred ? "star" : "unstar"} ${id}: ${e instanceof Error ? e.message : e}`;
+  }
+}
+
 async function revealResume() {
   if (!currentId.value) return;
   actionError.value = null;
@@ -485,6 +493,7 @@ function promptSettings() {
         @import="importInput?.click()"
         @duplicate="promptDuplicate"
         @rename="promptRename"
+        @star="starResume"
         @remove="promptDelete"
       />
       <button

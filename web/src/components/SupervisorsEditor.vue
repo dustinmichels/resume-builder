@@ -14,7 +14,7 @@ interface Row {
   detail: string;
   date: string;
   job: string;
-  supervisor?: Supervisor;
+  supervisors: Supervisor[];
 }
 
 const FIELDS: {
@@ -37,7 +37,9 @@ const FIELDS: {
 
 // One group per entries section, then the supervisors whose entry was deleted.
 const groups = computed(() => {
-  const byEntry = new Map(doc.value.supervisors.map((s) => [s.entryId, s]));
+  const byEntry = new Map<string, Supervisor[]>();
+  for (const s of doc.value.supervisors)
+    byEntry.set(s.entryId, [...(byEntry.get(s.entryId) ?? []), s]);
   const out: { key: string; title: string; rows: Row[] }[] = [];
   for (const section of sections) {
     if (section.kind !== "entries") continue;
@@ -50,20 +52,20 @@ const groups = computed(() => {
         detail: richToText(item.subtitle),
         date: item.date,
         job: jobLabel(item),
-        supervisor: byEntry.get(item.id),
+        supervisors: byEntry.get(item.id) ?? [],
       });
       byEntry.delete(item.id);
     }
     out.push({ key: section.id, title: section.title || "Untitled section", rows });
   }
   if (byEntry.size) {
-    const rows = [...byEntry.values()].map((s) => ({
-      entryId: s.entryId,
-      title: s.job || "Deleted entry",
+    const rows = [...byEntry.values()].map((list) => ({
+      entryId: list[0].entryId,
+      title: list[0].job || "Deleted entry",
       detail: "",
       date: "",
-      job: s.job,
-      supervisor: s,
+      job: list[0].job,
+      supervisors: list,
     }));
     out.push({ key: "removed", title: "No longer in the resume", rows });
   }
@@ -90,16 +92,6 @@ function remove(supervisor: Supervisor) {
           </div>
           <span class="date">{{ row.date }}</span>
           <button
-            v-if="row.supervisor"
-            class="icon-btn danger"
-            type="button"
-            title="Remove supervisor"
-            @click="remove(row.supervisor)"
-          >
-            ×
-          </button>
-          <button
-            v-else
             class="btn btn-add"
             type="button"
             @click="doc.supervisors.push(newSupervisor(row.entryId, row.job))"
@@ -107,14 +99,25 @@ function remove(supervisor: Supervisor) {
             + Supervisor
           </button>
         </div>
-        <div v-if="row.supervisor" class="fields">
+        <div v-for="(s, i) in row.supervisors" :key="i" class="fields">
+          <div class="sup-head">
+            <span class="field-label">Supervisor {{ i + 1 }}</span>
+            <button
+              class="icon-btn danger"
+              type="button"
+              title="Remove supervisor"
+              @click="remove(s)"
+            >
+              ×
+            </button>
+          </div>
           <label v-for="f in FIELDS" :key="f.key" class="field" :class="{ wide: f.rows }">
             <span class="field-label">{{ f.label }}</span>
-            <textarea v-if="f.rows" v-model="row.supervisor[f.key]" class="input" :rows="f.rows" />
-            <input v-else v-model="row.supervisor[f.key]" class="input" :type="f.type ?? 'text'" />
+            <textarea v-if="f.rows" v-model="s[f.key]" class="input" :rows="f.rows" />
+            <input v-else v-model="s[f.key]" class="input" :type="f.type ?? 'text'" />
           </label>
           <label class="check">
-            <input v-model="row.supervisor.canContact" type="checkbox" />
+            <input v-model="s.canContact" type="checkbox" />
             Can contact
           </label>
         </div>
@@ -203,8 +206,19 @@ function remove(supervisor: Supervisor) {
 }
 
 .wide,
-.check {
+.check,
+.sup-head {
   grid-column: 1 / -1;
+}
+
+.sup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fields + .fields {
+  border-top: 1px dashed var(--rule);
 }
 
 .check {

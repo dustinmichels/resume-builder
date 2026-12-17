@@ -38,6 +38,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
   <Resume name>/                 folder name = resume id = name shown in the editor
     resume.json
     resume.md                    Markdown export, written by sync
+    starred                      empty marker: starred in the editor, listed first
     out/resume.docx, .pdf        Word and PDF exports, written by sync
     additional/supervisors.json
     cover-letters/<name>.md      Markdown with YAML front matter
@@ -77,7 +78,8 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
 
 | Method & path                                                                | Body → response                                                       |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET /api/resumes`                                                           | → `[{id, modified}]`                                                  |
+| `GET /api/resumes`                                                           | → `[{id, modified, starred?}]`, starred first                         |
+| `PUT / DELETE /api/resumes/{id}/star`                                        | star / unstar                                                         |
 | `POST /api/resumes`                                                          | `{name, from?, version?, doc?}` (`doc` imports a resume) → `201 {id}` |
 | `GET / PUT /api/resumes/{id}`                                                | resume JSON                                                           |
 | `PATCH /api/resumes/{id}` (and `…/letters/{lid}`)                            | `{name}` → rename                                                     |

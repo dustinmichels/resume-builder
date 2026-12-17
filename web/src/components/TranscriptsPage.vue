@@ -47,7 +47,11 @@ onMounted(() => run(refresh));
 </script>
 
 <template>
-  <main class="transcripts" @dragover.prevent @drop.prevent="add($event.dataTransfer?.files ?? null)">
+  <main
+    class="transcripts"
+    @dragover.prevent
+    @drop.prevent="add($event.dataTransfer?.files ?? null)"
+  >
     <div class="list">
       <p class="hint">
         Transcripts and other PDFs for applications, shared by every resume. Saved in the

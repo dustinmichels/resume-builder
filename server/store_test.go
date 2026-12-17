@@ -301,6 +301,30 @@ func TestRenameAndDelete(t *testing.T) {
 	}
 }
 
+// A starred resume is listed first, keeps its star when renamed, and a
+// duplicate starts unstarred.
+func TestStarredFirst(t *testing.T) {
+	l := newLibrary(t)
+	l.choose(t)
+	l.create(t, map[string]string{"name": "Old"})
+	l.create(t, map[string]string{"name": "New"})
+	l.call(t, "PUT", "/api/resumes/Old/star", "", 204)
+	l.call(t, "PATCH", "/api/resumes/Old", `{"name":"Kept"}`, 200)
+	l.create(t, map[string]string{"name": "Copy", "from": "Kept"})
+	var list []summary
+	decodeInto(t, l.call(t, "GET", "/api/resumes", "", 200), &list)
+	if list[0].ID != "Kept" || !list[0].Starred || list[1].Starred {
+		t.Fatalf("list = %+v", list)
+	}
+	l.call(t, "DELETE", "/api/resumes/Kept/star", "", 204)
+	l.call(t, "DELETE", "/api/resumes/Kept/star", "", 204)
+	var after []summary
+	decodeInto(t, l.call(t, "GET", "/api/resumes", "", 200), &after)
+	if after[0].Starred {
+		t.Fatalf("unstarred list = %+v", after)
+	}
+}
+
 func TestVersions(t *testing.T) {
 	l := newLibrary(t)
 	l.choose(t)

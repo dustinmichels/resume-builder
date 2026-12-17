@@ -116,6 +116,11 @@ export function useLibrary(confirmReload: ConfirmReload) {
     await refresh();
   }
 
+  async function setStarred(id: string, starred: boolean) {
+    await api.setStarred(id, starred);
+    await refresh();
+  }
+
   /** Moves the open resume to the trash and opens another. */
   async function remove() {
     await resume.withSaved(async (id) => {
@@ -168,6 +173,7 @@ export function useLibrary(confirmReload: ConfirmReload) {
     importJson,
     duplicate,
     rename,
+    setStarred,
     remove,
     saveVersion,
     restoreVersion,

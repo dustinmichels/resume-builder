@@ -114,6 +114,8 @@ func newMux(s *server, ui fs.FS) *http.ServeMux {
 	mux.HandleFunc("PUT /api/resumes/{id}", s.putResume)
 	mux.HandleFunc("PATCH /api/resumes/{id}", s.renameResume)
 	mux.HandleFunc("DELETE /api/resumes/{id}", s.deleteResume)
+	mux.HandleFunc("PUT /api/resumes/{id}/star", s.setStar)
+	mux.HandleFunc("DELETE /api/resumes/{id}/star", s.setStar)
 	mux.HandleFunc("GET /api/resumes/{id}/versions", s.listVersions)
 	mux.HandleFunc("POST /api/resumes/{id}/versions", s.createVersion)
 	mux.HandleFunc("GET /api/resumes/{id}/versions/{vid}", s.getVersion)
