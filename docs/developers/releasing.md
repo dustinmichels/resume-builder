@@ -19,7 +19,7 @@ Nothing is tagged until notarization has passed. Versions come from the git tags
 needs the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) and able to push to
 [dustinmichels/homebrew-tap](https://github.com/dustinmichels/homebrew-tap).
 
-`mise run package [version]` builds everything into `build/release/` without publishing. Elsewhere than macOS it skips
+`mise run release:package [version]` builds everything into `build/release/` without publishing. Elsewhere than macOS it skips
 the Mac app.
 
 ## Homebrew cask
@@ -58,5 +58,5 @@ Once per Mac:
    xcrun notarytool store-credentials resume-builder --apple-id <apple id> --team-id LLM5F36KYW
    ```
 
-`CODESIGN_IDENTITY` and `NOTARY_PROFILE` override either. Without the certificate, `mise run package` signs the app ad
+`CODESIGN_IDENTITY` and `NOTARY_PROFILE` override either. Without the certificate, `mise run release:package` signs the app ad
 hoc and skips notarization: it runs on the Mac that built it, but Gatekeeper blocks it elsewhere.

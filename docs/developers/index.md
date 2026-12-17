@@ -63,7 +63,7 @@ The docs are a [VitePress](https://vitepress.dev) site in `docs/`, styled with t
 
 ```sh
 mise run docs         # dev server with hot reload
-mise run docs-build   # static build into docs/.vitepress/dist
+mise run docs:build   # static build into docs/.vitepress/dist
 ```
 
 `.github/workflows/docs.yml` builds and deploys it to GitHub Pages on every push to `main` that touches `docs/`.

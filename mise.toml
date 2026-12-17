@@ -1,21 +1,22 @@
-# ==============================================================================
-# Tools
-# ==============================================================================
+# ─── Tools ────────────────────────────────────────────────────────────────────
 
 [tools]
+# Languages & runtimes
 go = "1.27.3"
-air = "1.67.4" # Go live reload (used by `api`)
 bun = "1.4.4"
-"npm:oxfmt" = "0.76.0" # web formatter (used by `fmt`)
+
+# Bundled renderer
 typst = "0.15.1"
 
-# ==============================================================================
-# Development
-# ==============================================================================
+# Dev tooling: Go live reload (`api`) and the web formatter (`fmt`)
+air = "1.67.4"
+"npm:oxfmt" = "0.76.0"
+
+# ─── Dev ──────────────────────────────────────────────────────────────────────
 
 [tasks.dev]
 description = "Run the API and web dev servers together"
-depends = ["api", "web-after-api"]
+depends = ["api", "dev:web-after-api"]
 
 [tasks.api]
 description = "Go API server with live reload via air (http://127.0.0.1:8787)"
@@ -26,31 +27,23 @@ description = "Vite dev server (http://localhost:5180)"
 dir = "web"
 run = "bun install && bun run dev"
 
-# --- Internal helpers for `dev` -----------------------------------------------
-
-[tasks.wait-api]
+[tasks."dev:wait-api"]
 description = "Block until the API answers on 127.0.0.1:8787"
 hide = true
 run = "until curl -s -o /dev/null http://127.0.0.1:8787/api/settings; do sleep 0.3; done"
 
-[tasks.web-after-api]
+[tasks."dev:web-after-api"]
 description = "Start the web dev server once air's first build is serving"
 hide = true
-depends = ["wait-api"]
+depends = ["dev:wait-api"]
 run = [{ task = "web" }]
 
-# ==============================================================================
-# Build & Serve
-# ==============================================================================
+# ─── App ──────────────────────────────────────────────────────────────────────
 
 [tasks.build]
 description = "Build the frontend into web/dist"
 dir = "web"
 run = "bun install && bun run build"
-
-[tasks.cleanup]
-description = "Delete generated files: build/ (release output, typst download cache), tmp/ (air), web/dist/, the docs build"
-run = "rm -rf build tmp web/dist docs/.vitepress/dist docs/.vitepress/cache"
 
 [tasks.serve]
 description = "Build, then serve app + API from one process (http://127.0.0.1:8787)"
@@ -96,9 +89,11 @@ mv "$app" "$dest"
 echo "installed $dest"
 '''
 
-# ==============================================================================
-# Quality
-# ==============================================================================
+[tasks.cleanup]
+description = "Delete generated files: build/ (release output, typst download cache), tmp/ (air), web/dist/, the docs build"
+run = "rm -rf build tmp web/dist docs/.vitepress/dist docs/.vitepress/cache"
+
+# ─── Quality ──────────────────────────────────────────────────────────────────
 
 [tasks.test]
 description = "Server tests"
@@ -112,25 +107,21 @@ run = ["go vet ./server/", "cd web && bun install && bunx vue-tsc -b"]
 description = "Format Go (gofmt) and web (oxfmt) sources"
 run = ["go fmt ./...", "cd web && oxfmt"]
 
-# ==============================================================================
-# Docs
-# ==============================================================================
+# ─── Docs ─────────────────────────────────────────────────────────────────────
 
 [tasks.docs]
 description = "VitePress dev server for the docs site (http://localhost:5173/resume-builder/)"
 dir = "docs"
-run = "bun install && bun run dev"
+run = ["bun install", "bun run dev"]
 
-[tasks.docs-build]
+[tasks."docs:build"]
 description = "Build the docs site into docs/.vitepress/dist (deployed to GitHub Pages by .github/workflows/docs.yml)"
 dir = "docs"
-run = "bun install && bun run build"
+run = ["bun install", "bun run build"]
 
-# ==============================================================================
-# Release
-# ==============================================================================
+# ─── Release ──────────────────────────────────────────────────────────────────
 
-[tasks.package]
+[tasks."release:package"]
 description = "Build release archives (server with templates + editor bundled, plus typst) and, on macOS, the signed and notarized Resume-Builder.dmg into build/release; optional version arg"
 run = "scripts/package.sh"
 

@@ -105,7 +105,7 @@ notarization will work, runs the server tests, builds the archives and the Mac a
 and `checksums.txt`. Nothing is tagged until notarization has passed. Versions come from the git tags: a patch bump by
 default, or `mise run release minor|major|X.Y.Z`; the first release is `v0.1.0`. It needs the
 [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) and able to push to
-[dustinmichels/homebrew-tap](https://github.com/dustinmichels/homebrew-tap). `mise run package [version]` builds
+[dustinmichels/homebrew-tap](https://github.com/dustinmichels/homebrew-tap). `mise run release:package [version]` builds
 everything into `build/release/` without publishing; elsewhere than macOS it skips the Mac app.
 
 To try a checkout as an installed app, `mise run install:testing` puts it at `/Applications/Resume Testing.app`, which
@@ -134,7 +134,7 @@ needs, once per Mac:
 2. A notarytool profile named `resume-builder`, with an app-specific password for the Apple ID:
    `xcrun notarytool store-credentials resume-builder --apple-id <apple id> --team-id LLM5F36KYW`.
 
-`CODESIGN_IDENTITY` and `NOTARY_PROFILE` override either. Without the certificate, `mise run package` signs the app ad
+`CODESIGN_IDENTITY` and `NOTARY_PROFILE` override either. Without the certificate, `mise run release:package` signs the app ad
 hoc and skips notarization: it runs on the Mac that built it, but Gatekeeper blocks it elsewhere.
 
 ## Your files
