@@ -209,7 +209,7 @@ function choose(action: () => void) {
   top: calc(100% + 4px);
   left: -8px;
   z-index: 20;
-  width: 320px;
+  width: min(440px, calc(100vw - 16px));
   padding: 4px;
   border: 1px solid var(--rule);
   border-radius: 8px;
