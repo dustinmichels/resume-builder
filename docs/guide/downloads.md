@@ -3,7 +3,8 @@
 ![The Download menu: plain text, JSON, Markdown and Word](/screenshots/downloads.webp)
 
 **Download PDF** is its own button; the other formats are under **Download ▾** next to it. On the **Cover letters** tab
-they export the letter instead. In the Mac app each one asks where to save the file.
+they export the letter instead. In the Mac app each one asks where to save the file, and a saved PDF offers **Show in
+Finder**.
 
 | Format       | What you get                                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------- |

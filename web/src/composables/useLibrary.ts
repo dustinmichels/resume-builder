@@ -121,6 +121,11 @@ export function useLibrary(confirmReload: ConfirmReload) {
     await refresh();
   }
 
+  async function setApplied(id: string, applied: boolean) {
+    await api.setApplied(id, applied);
+    await refresh();
+  }
+
   /** Moves the open resume to the trash and opens another. */
   async function remove() {
     await resume.withSaved(async (id) => {
@@ -174,6 +179,7 @@ export function useLibrary(confirmReload: ConfirmReload) {
     duplicate,
     rename,
     setStarred,
+    setApplied,
     remove,
     saveVersion,
     restoreVersion,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23
+
+- **Applied or open**: "Mark as applied" in the resume menu records the date in an `applied` file in the resume's
+  folder; the menu lists starred resumes, then open ones, then applied ones (tagged), each newest first.
+
+## 2026-12-22
+
+- **Show in Finder after Download PDF** (Mac app): a toast offers to select the saved PDF in Finder.
+
 ## 2026-12-17
 
 - **Star resumes** from the resume menu (☆ beside each one) to keep them at the top of the list; a star is an empty

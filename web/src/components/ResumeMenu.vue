@@ -19,6 +19,7 @@ const emit = defineEmits<{
   duplicate: [];
   rename: [];
   star: [id: string, starred: boolean];
+  applied: [id: string, applied: boolean];
   remove: [];
 }>();
 
@@ -28,6 +29,7 @@ const filterInput = useTemplateRef<HTMLInputElement>("filter");
 const query = shallowRef("");
 
 const name = computed(() => query.value.trim());
+const currentApplied = computed(() => props.resumes.find((r) => r.id === props.current)?.applied);
 const matches = computed(() => {
   const q = name.value.toLowerCase();
   return q ? props.resumes.filter((r) => r.id.toLowerCase().includes(q)) : props.resumes;
@@ -97,6 +99,7 @@ function choose(action: () => void) {
           >
             <span class="check" aria-hidden="true">{{ r.id === current ? "✓" : "" }}</span>
             <span class="resume-name">{{ r.id }}</span>
+            <span v-if="r.applied" class="applied" :title="`Applied ${r.applied}`">Applied</span>
             <span class="modified" :title="new Date(r.modified).toLocaleString()">{{
               formatRelative(r.modified)
             }}</span>
@@ -136,6 +139,15 @@ function choose(action: () => void) {
         </button>
         <button class="item" type="button" role="menuitem" @click="choose(() => emit('rename'))">
           Rename…
+        </button>
+        <button
+          class="item"
+          type="button"
+          role="menuitem"
+          :title="currentApplied ? `Applied ${currentApplied}` : undefined"
+          @click="choose(() => emit('applied', current!, !currentApplied))"
+        >
+          {{ currentApplied ? "Mark as open" : "Mark as applied" }}
         </button>
         <button
           class="item danger"
@@ -289,6 +301,15 @@ function choose(action: () => void) {
 
 .resume[aria-checked="true"] .resume-name {
   font-weight: 600;
+}
+
+.applied {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--sunken);
+  color: var(--faint);
+  font-size: 11px;
 }
 
 .modified {

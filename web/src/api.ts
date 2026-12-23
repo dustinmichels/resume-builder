@@ -102,6 +102,10 @@ export const api = {
   async chooseFolder(): Promise<string> {
     return (await fetchJSON("/api/choose-folder", { method: "POST" })).path;
   },
+  /** Shows the file last saved through download() in Finder (app only). */
+  async revealSaved(): Promise<void> {
+    await request("/api/reveal-saved", { method: "POST" });
+  },
   /** Opens a web, mail or phone link in its default app (app only). */
   async openLink(url: string): Promise<void> {
     await request("/api/open", send("POST", JSON.stringify({ url })));
@@ -112,7 +116,7 @@ export const api = {
     return fetchJSON("/api/templates");
   },
 
-  /** Starred first, then most recently modified first. */
+  /** Starred, then open, then applied; most recently modified first within each. */
   async listResumes(): Promise<DocSummary[]> {
     return fetchJSON("/api/resumes");
   },
@@ -157,6 +161,12 @@ export const api = {
   async setStarred(id: string, starred: boolean): Promise<void> {
     await request(`${resumePath(id)}/star`, {
       method: starred ? "PUT" : "DELETE",
+    });
+  },
+  /** Marks the resume applied today, or open again. */
+  async setApplied(id: string, applied: boolean): Promise<void> {
+    await request(`${resumePath(id)}/applied`, {
+      method: applied ? "PUT" : "DELETE",
     });
   },
   /** Moves the resume folder into the data folder's .trash. */

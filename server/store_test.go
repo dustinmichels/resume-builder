@@ -324,6 +324,22 @@ func TestStarredFirst(t *testing.T) {
 	if after[0].Starred {
 		t.Fatalf("unstarred list = %+v", after)
 	}
+
+	// Applied sinks below open; starred wins over applied.
+	l.call(t, "PUT", "/api/resumes/Copy/applied", `{"date":"2026-12-15"}`, 204)
+	l.call(t, "PUT", "/api/resumes/Kept/applied", `{"date":"12/15"}`, 400)
+	l.call(t, "PUT", "/api/resumes/Kept/applied", "", 204)
+	l.call(t, "PUT", "/api/resumes/Kept/star", "", 204)
+	var grouped []summary
+	decodeInto(t, l.call(t, "GET", "/api/resumes", "", 200), &grouped)
+	var order []string
+	for _, s := range grouped {
+		order = append(order, s.ID+":"+s.Applied)
+	}
+	today := time.Now().Format(time.DateOnly)
+	if want := []string{"Kept:" + today, "New:", "Resume:", "Copy:2026-12-15"}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("order = %v, want %v", order, want)
+	}
 }
 
 func TestVersions(t *testing.T) {

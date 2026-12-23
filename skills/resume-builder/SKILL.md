@@ -42,6 +42,7 @@ first). Write each file whole, in one go, and tell the user what you changed so 
     resume.json
     resume.md                    Markdown export, written by sync
     starred                      empty marker: starred in the editor, listed first
+    applied                      date applied (YYYY-MM-DD); no file = still open. Set it when the user applies
     out/resume.docx, .pdf        Word and PDF exports, written by sync
     cover-letters/<name>.md      Markdown with YAML front matter
     cover-letters/out/<name>.docx, .pdf   the letter's Word and PDF exports
@@ -80,8 +81,9 @@ All endpoints, base `http://127.0.0.1:8787`; ids are URL-encoded folder/file nam
 
 | Method & path                                                                | Body → response                                                       |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET /api/resumes`                                                           | → `[{id, modified, starred?}]`, starred first                         |
+| `GET /api/resumes`                                                           | → `[{id, modified, starred?, applied?}]`: starred, open, applied      |
 | `PUT / DELETE /api/resumes/{id}/star`                                        | star / unstar                                                         |
+| `PUT / DELETE /api/resumes/{id}/applied`                                     | `{date?}` (YYYY-MM-DD, default today) → applied / back to open        |
 | `POST /api/resumes`                                                          | `{name, from?, version?, doc?}` (`doc` imports a resume) → `201 {id}` |
 | `GET / PUT /api/resumes/{id}`                                                | resume JSON                                                           |
 | `PATCH /api/resumes/{id}` (and `…/letters/{lid}`)                            | `{name}` → rename                                                     |

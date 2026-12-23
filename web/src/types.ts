@@ -345,6 +345,8 @@ export interface DocSummary {
   modified: string;
   /** Resumes only. */
   starred?: boolean;
+  /** Resumes only: the date applied (YYYY-MM-DD); missing while open. */
+  applied?: string;
 }
 
 /** A named snapshot of a resume. */

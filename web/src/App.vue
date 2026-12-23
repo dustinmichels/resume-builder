@@ -150,6 +150,9 @@ const exporting = shallowRef<ExportFormat | null>(null);
 /** What was just saved through the app's Save dialog, shown on its button for a moment. */
 const saved = shallowRef<ExportFormat | "other" | null>(null);
 let savedTimer: ReturnType<typeof setTimeout> | undefined;
+/** Offers to show a PDF just saved through the app's Save dialog in Finder. */
+const savedToast = shallowRef(false);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const actionError = shallowRef<string | null>(null);
 const prompt = shallowRef<PromptRequest | null>(null);
 const sidebar = useTemplateRef<HTMLElement>("sidebar");
@@ -191,6 +194,7 @@ const UNDO_KEYS = IS_MAC ? "⌘Z" : "Ctrl+Z";
 const REDO_KEYS = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
 const SAVE_KEYS = IS_MAC ? "⌘S" : "Ctrl+S";
 const REVEAL_LABEL = IS_MAC ? "Open in Finder" : "Open folder";
+const SHOW_SAVED_LABEL = IS_MAC ? "Show in Finder" : "Show in folder";
 
 /**
  * Undo/redo keys act on the shown document (the resume, the letter on the
@@ -258,6 +262,11 @@ async function saveFile(
       saved.value = what;
       clearTimeout(savedTimer);
       savedTimer = setTimeout(() => (saved.value = null), 2000);
+      if (what === "pdf") {
+        savedToast.value = true;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => (savedToast.value = false), 6000);
+      }
     }
   } catch (e) {
     exportError.value = `${label} failed: ${e instanceof Error ? e.message : e}`;
@@ -387,6 +396,25 @@ async function starResume(id: string, starred: boolean) {
     await library.setStarred(id, starred);
   } catch (e) {
     actionError.value = `Could not ${starred ? "star" : "unstar"} ${id}: ${e instanceof Error ? e.message : e}`;
+  }
+}
+
+async function markApplied(id: string, applied: boolean) {
+  actionError.value = null;
+  try {
+    await library.setApplied(id, applied);
+  } catch (e) {
+    actionError.value = `Could not mark ${id} as ${applied ? "applied" : "open"}: ${e instanceof Error ? e.message : e}`;
+  }
+}
+
+async function showSaved() {
+  savedToast.value = false;
+  actionError.value = null;
+  try {
+    await api.revealSaved();
+  } catch (e) {
+    actionError.value = `${SHOW_SAVED_LABEL} failed: ${e instanceof Error ? e.message : e}`;
   }
 }
 
@@ -541,6 +569,7 @@ function promptSettings() {
         @duplicate="promptDuplicate"
         @rename="promptRename"
         @star="starResume"
+        @applied="markApplied"
         @remove="promptDelete"
       />
       <button
@@ -849,6 +878,12 @@ function promptSettings() {
     </main>
 
     <PromptDialog v-model="prompt" />
+    <div v-if="savedToast" class="toast" role="status">
+      PDF saved
+      <button class="btn btn-primary" type="button" @click="showSaved">
+        {{ SHOW_SAVED_LABEL }}
+      </button>
+    </div>
     <input
       ref="importInput"
       type="file"
@@ -860,6 +895,21 @@ function promptSettings() {
 </template>
 
 <style scoped>
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+}
+
 .app {
   display: flex;
   flex-direction: column;

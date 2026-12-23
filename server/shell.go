@@ -15,7 +15,16 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 )
+
+// lastSaved is the file POST /api/save last wrote, which POST
+// /api/reveal-saved shows in the file manager; only that file, so the route
+// can't be pointed at anything else.
+var lastSaved struct {
+	sync.Mutex
+	path string
+}
 
 var (
 	// serve runs h until the app quits.
@@ -143,6 +152,28 @@ func saveAs(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusInternalServerError, err)
 			return
 		}
+		lastSaved.Lock()
+		lastSaved.path = path
+		lastSaved.Unlock()
 	}
 	writeJSON(w, map[string]string{"path": path})
+}
+
+// revealSaved selects the file last saved through POST /api/save in the
+// system file manager.
+func revealSaved(w http.ResponseWriter, r *http.Request) {
+	lastSaved.Lock()
+	path := lastSaved.path
+	lastSaved.Unlock()
+	if path == "" {
+		httpError(w, http.StatusNotFound, errors.New("nothing saved yet"))
+		return
+	}
+	cmd := revealCommand(path)
+	if err := cmd.Start(); err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	go cmd.Wait()
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -54,6 +54,7 @@ Two kinds of checks run separately so they never hold up a render: screen-reader
 | `GET`/`PUT /api/settings`                                    | Data folder                             |
 | `GET`/`POST /api/resumes`, `GET`/`PUT`/`PATCH`/`DELETE /api/resumes/{id}` | Resumes                    |
 | `PUT`/`DELETE /api/resumes/{id}/star`                        | Star, unstar                            |
+| `PUT`/`DELETE /api/resumes/{id}/applied`                     | Mark applied (`{date?}`), open          |
 | `/api/resumes/{id}/versions[/{vid}[/restore]]`               | Versions                                |
 | `/api/resumes/{id}/letters[/{lid}]`                          | Cover letters                           |
 | `GET`/`PUT /api/profile`                                     | The Profile page (`profile.json`)       |

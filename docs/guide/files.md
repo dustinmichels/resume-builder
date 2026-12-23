@@ -12,6 +12,7 @@ git like any other folder. The folder button in the toolbar opens the current re
     resume.json                               the resume, autosaved as you edit
     resume.md                                 Markdown copy, written by Sync files
     starred                                   empty file: the resume is starred, listed first
+    applied                                   the date you applied (Mark as applied); listed after open resumes
     out/
       resume.docx, .pdf                       Word and PDF copies, written by Sync files
     cover-letters/

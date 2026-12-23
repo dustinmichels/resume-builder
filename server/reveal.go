@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 )
 
@@ -25,6 +26,19 @@ func (s *server) reveal(w http.ResponseWriter, r *http.Request) {
 	// The file manager outlives the request; reap the launcher when it exits.
 	go cmd.Wait()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// revealCommand shows a file selected in its folder in the system file
+// manager; elsewhere than macOS and Windows, it opens the folder.
+func revealCommand(file string) *exec.Cmd {
+	switch runtime.GOOS {
+	case "darwin":
+		return exec.Command("open", "-R", file)
+	case "windows":
+		return exec.Command("explorer", "/select,"+file)
+	default:
+		return exec.Command("xdg-open", filepath.Dir(file))
+	}
 }
 
 // openCommand opens a folder or URL with the system's default handler.

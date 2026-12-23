@@ -43,6 +43,7 @@ var starterJSON []byte
 const (
 	resumeFile     = "resume.json"
 	starFile       = "starred" // empty marker: the resume is starred
+	appliedFile    = "applied" // marker holding the date applied (YYYY-MM-DD)
 	profileFile    = "profile.json"
 	referencesFile = "references.json"
 	versionsDir    = "versions"
@@ -77,6 +78,7 @@ type summary struct {
 	ID       string    `json:"id"`
 	Modified time.Time `json:"modified"`
 	Starred  bool      `json:"starred,omitempty"` // resumes only
+	Applied  string    `json:"applied,omitempty"` // resumes only: date applied, YYYY-MM-DD
 }
 
 // newestFirst sorts by modification time, newest first, then by id.
@@ -292,21 +294,42 @@ func listResumes(dir string) ([]summary, error) {
 			continue
 		}
 		starred := exists(filepath.Join(dir, e.Name(), starFile))
-		out = append(out, summary{ID: e.Name(), Modified: fi.ModTime(), Starred: starred})
+		out = append(out, summary{ID: e.Name(), Modified: fi.ModTime(), Starred: starred,
+			Applied: appliedDate(filepath.Join(dir, e.Name(), appliedFile))})
 	}
 	newestFirst(out)
-	// Starred first; the sort is stable, so each group stays newest first.
+	// Starred, then open, then applied; the sort is stable, so each group
+	// stays newest first.
 	slices.SortStableFunc(out, func(a, b summary) int {
-		return cmp.Compare(boolInt(b.Starred), boolInt(a.Starred))
+		return cmp.Compare(listGroup(a), listGroup(b))
 	})
 	return out, nil
 }
 
-func boolInt(b bool) int {
-	if b {
+func listGroup(s summary) int {
+	switch {
+	case s.Starred:
+		return 0
+	case s.Applied == "":
 		return 1
 	}
-	return 0
+	return 2
+}
+
+// appliedDate reads an applied marker: its date, the file's own date if it
+// holds none, or "" if there is no marker.
+func appliedDate(p string) string {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	if d := strings.TrimSpace(string(b)); d != "" {
+		return d
+	}
+	if fi, err := os.Stat(p); err == nil {
+		return fi.ModTime().Format(time.DateOnly)
+	}
+	return ""
 }
 
 // newFolder creates folder path holding files, keyed by their path in it
@@ -961,8 +984,35 @@ func (s *server) renameResume(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"id": newID})
 }
 
-// setStar stars (PUT) or unstars (DELETE) a resume.
-func (s *server) setStar(w http.ResponseWriter, r *http.Request) {
+// setMarker sets (PUT) or clears (DELETE) a marker file in a resume's folder:
+// the star, or the applied status. The applied marker holds the date from
+// the body {"date":"YYYY-MM-DD"}, today if there is none.
+func (s *server) setMarker(file string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var content []byte
+		if r.Method == http.MethodPut && file == appliedFile {
+			var body struct {
+				Date string `json:"date"`
+			}
+			if r.ContentLength != 0 {
+				if err := decodeJSON(r, &body); err != nil {
+					httpError(w, http.StatusBadRequest, err)
+					return
+				}
+			}
+			if body.Date == "" {
+				body.Date = time.Now().Format(time.DateOnly)
+			} else if _, err := time.Parse(time.DateOnly, body.Date); err != nil {
+				httpError(w, http.StatusBadRequest, fmt.Errorf("date %q is not YYYY-MM-DD", body.Date))
+				return
+			}
+			content = []byte(body.Date + "\n")
+		}
+		s.writeMarker(w, r, file, content)
+	}
+}
+
+func (s *server) writeMarker(w http.ResponseWriter, r *http.Request, file string, content []byte) {
 	dir, unlock, ok := s.lockDir(w, true)
 	if !ok {
 		return
@@ -972,10 +1022,10 @@ func (s *server) setStar(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p := filepath.Join(rdir, starFile)
+	p := filepath.Join(rdir, file)
 	var err error
 	if r.Method == http.MethodPut {
-		err = os.WriteFile(p, nil, 0o644)
+		err = os.WriteFile(p, content, 0o644)
 	} else if err = os.Remove(p); errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}

@@ -114,8 +114,10 @@ func newMux(s *server, ui fs.FS) *http.ServeMux {
 	mux.HandleFunc("PUT /api/resumes/{id}", s.putResume)
 	mux.HandleFunc("PATCH /api/resumes/{id}", s.renameResume)
 	mux.HandleFunc("DELETE /api/resumes/{id}", s.deleteResume)
-	mux.HandleFunc("PUT /api/resumes/{id}/star", s.setStar)
-	mux.HandleFunc("DELETE /api/resumes/{id}/star", s.setStar)
+	mux.HandleFunc("PUT /api/resumes/{id}/star", s.setMarker(starFile))
+	mux.HandleFunc("DELETE /api/resumes/{id}/star", s.setMarker(starFile))
+	mux.HandleFunc("PUT /api/resumes/{id}/applied", s.setMarker(appliedFile))
+	mux.HandleFunc("DELETE /api/resumes/{id}/applied", s.setMarker(appliedFile))
 	mux.HandleFunc("GET /api/resumes/{id}/versions", s.listVersions)
 	mux.HandleFunc("POST /api/resumes/{id}/versions", s.createVersion)
 	mux.HandleFunc("GET /api/resumes/{id}/versions/{vid}", s.getVersion)
@@ -156,6 +158,7 @@ func newMux(s *server, ui fs.FS) *http.ServeMux {
 		mux.HandleFunc("POST /api/open", openURL)
 		mux.HandleFunc("POST /api/choose-folder", s.chooseFolder)
 		mux.HandleFunc("POST /api/save", saveAs)
+		mux.HandleFunc("POST /api/reveal-saved", revealSaved)
 	}
 	if ui != nil {
 		mux.Handle("GET /", http.FileServerFS(ui))
