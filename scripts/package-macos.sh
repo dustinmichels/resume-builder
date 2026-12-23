@@ -5,7 +5,7 @@
 # Keychain, notarized and stapled. Also build/release/Resume-Builder.zip, the
 # same app alone, which the app downloads to update itself
 # (server/desktop_update.go). Called by scripts/package.sh, which has built
-# web/dist and unpacked both macOS typst releases.
+# the editor in the tracked-only source tree and unpacked both macOS typst releases.
 #
 # Usage: scripts/package-macos.sh <version> <typst arm64 dir> <typst x86_64 dir>
 #   Each typst dir holds typst, LICENSE and NOTICE.
@@ -31,6 +31,7 @@ typst_x86_64=$3
 name="Resume Builder"
 bundle_id=com.dustinmichels.resumebuilder
 min_macos=13.0 # Go 1.27 targets macOS 13 (Ventura); typst is checked below
+src=$PWD/build/stage/source
 out=build/release
 dmg=$out/Resume-Builder.dmg
 zip=$out/Resume-Builder.zip
@@ -52,8 +53,8 @@ echo "==> $name.app"
 for arch in arm64 amd64; do
   CGO_ENABLED=1 GOOS=darwin GOARCH=$arch \
     CGO_CFLAGS="-O2 -mmacosx-version-min=$min_macos" CGO_LDFLAGS="-mmacosx-version-min=$min_macos" \
-    go build -trimpath -tags "release desktop production" \
-    -ldflags "-s -w -X main.buildVersion=$version" -o "$work/resume-builder-$arch" ./server
+    go build -C "$src" -trimpath -tags "release desktop production" \
+    -ldflags "-s -w -X main.buildVersion=$version" -o "$PWD/$work/resume-builder-$arch" ./server
 done
 lipo -create -output "$app/Contents/MacOS/resume-builder" "$work/resume-builder-arm64" "$work/resume-builder-amd64"
 lipo -create -output "$app/Contents/MacOS/typst" "$typst_arm64/typst" "$typst_x86_64/typst"
@@ -72,7 +73,7 @@ for arch in arm64 x86_64; do
     die "typst ($arch) needs macOS $typst_min, newer than LSMinimumSystemVersion $min_macos"
 done
 
-cp macos/AppIcon.icns "$app/Contents/Resources/"
+cp "$src/macos/AppIcon.icns" "$app/Contents/Resources/"
 cp "$typst_arm64/LICENSE" "$typst_arm64/NOTICE" "$app/Contents/Resources/licenses/typst/"
 cat >"$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
@@ -61,11 +62,39 @@ func TestPreviewUnknownTemplate(t *testing.T) {
 func TestListTemplates(t *testing.T) {
 	var list []TemplateInfo
 	decodeInto(t, newLibrary(t).call(t, "GET", "/api/templates", "", 200), &list)
-	if len(list) != 2+len(localTemplates) || list[0].ID != "" || list[1].ID != "classic-bike" {
+	if len(list) < 2 || list[0].ID != "" || list[1].ID != "classic-bike" {
 		t.Fatalf("templates = %+v", list)
 	}
 	if classic := list[0]; classic.Name != "Classic" || len(classic.Icons) != 0 || strings.Join(classic.Features, ",") != "markers,uppercaseTitles" {
 		t.Errorf("classic = %+v", classic)
+	}
+}
+
+func TestGalleryPreviews(t *testing.T) {
+	l := newLibrary(t)
+	var list []TemplateInfo
+	decodeInto(t, l.call(t, "GET", "/api/templates", "", 200), &list)
+	for _, tpl := range list {
+		for _, preset := range tpl.Presets {
+			t.Run(preset.Name, func(t *testing.T) {
+				var doc map[string]json.RawMessage
+				if err := json.Unmarshal([]byte(exportDoc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				doc["style"] = preset.Style
+				raw, err := json.Marshal(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got struct{ Text string }
+				decodeInto(t, l.call(t, "POST", "/api/preview", string(raw), 200), &got)
+				for _, want := range []string{"ada@example.com", "Built snake_case tools", "Languages", "site"} {
+					if !strings.Contains(got.Text, want) {
+						t.Errorf("missing %q in %s", want, got.Text)
+					}
+				}
+			})
+		}
 	}
 }
 

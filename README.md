@@ -221,7 +221,11 @@ template (see [Cover letters](#cover-letters)), styled by the resume.
 
 | Template     | File                  | Letter                      | Icons                       |
 | ------------ | --------------------- | --------------------------- | --------------------------- |
-| Classic      | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
+| Classic, Classic Bike, Folio, Index, Studio, Signal, Ledger, Trail | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
+
+Choose **Folio** for centered serif headings, **Index** for section labels in a left column, or **Studio** for a
+tinted nameplate and accent bars beside each entry. **Signal** uses a dark masthead, **Ledger** fits more detail
+with compact spacing, and **Trail** marks each role on a timeline. All six use Classic's layout for Word and cover letters.
 
 **Fonts.** Every template finds the fonts in `template/fonts/` as if installed (Typst's `--font-path`), and they are
 offered on the Style tab; drop another `.ttf`/`.otf` there to use it (only fonts whose license allows copying them, as

@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version=${1:-dev}
-out=build/release
+out=$PWD/build/release
 cache=build/typst # downloaded typst archives, kept between runs
 
 die() { echo "package: $*" >&2; exit 1; }
@@ -32,10 +32,14 @@ targets=(
 )
 
 rm -rf "$out" build/stage
-mkdir -p "$out" build/stage "$cache"
+# Build from tracked files only: Go embeds the entire template directory
+# and compiles local server extensions even when Git ignores them.
+src=$PWD/build/stage/source
+mkdir -p "$out" "$src" "$cache"
+git ls-files -z | rsync -a --from0 --files-from=- ./ "$src/"
 
 echo "==> Building the editor"
-(cd web && bun install --frozen-lockfile && bun run build)
+(cd "$src/web" && bun install --frozen-lockfile && bun run build)
 
 for target in "${targets[@]}"; do
   read -r goos goarch triple <<<"$target"
@@ -49,8 +53,8 @@ for target in "${targets[@]}"; do
   fi
   echo "==> $name"
 
-  CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -tags release \
-    -ldflags "-s -w -X main.buildVersion=$version" -o "$stage/resume-builder$exe" ./server
+  CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -C "$src" -trimpath -tags release \
+    -ldflags "-s -w -X main.buildVersion=$version" -o "$PWD/$stage/resume-builder$exe" ./server
 
   cached=$cache/$typst_version-$typst_archive
   if [ ! -f "$cached" ]; then
@@ -69,7 +73,7 @@ for target in "${targets[@]}"; do
   cp "$unpacked/typst-$triple/LICENSE" "$unpacked/typst-$triple/NOTICE" "$stage/licenses/typst/"
 
   if [ "$goos" = windows ]; then
-    (cd build/stage && zip -qr "../../$out/$name.zip" "$name")
+    (cd build/stage && zip -qr "$out/$name.zip" "$name")
   else
     tar -czf "$out/$name.tar.gz" -C build/stage "$name"
   fi

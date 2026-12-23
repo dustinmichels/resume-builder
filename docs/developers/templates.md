@@ -5,7 +5,7 @@ Templates are [Typst](https://typst.app) files in `template/`. The server re-rea
 
 | Template | Resume                | Letter                      | Icons                       |
 | -------- | --------------------- | --------------------------- | --------------------------- |
-| Classic  | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
+| Classic, Classic Bike, Folio, Index, Studio, Signal, Ledger, Trail | `template/resume.typ` | `template/cover-letter.typ` | Lucide, beside column lines |
 
 ## What a template reads
 

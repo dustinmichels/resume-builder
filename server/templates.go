@@ -76,6 +76,42 @@ func (s *server) templates() []TemplateInfo {
 	return append([]TemplateInfo{
 		{ID: "", Name: "Classic", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
 		{ID: "classic-bike", Name: "Classic Bike", Features: []string{"markers", "uppercaseTitles"}, file: filepath.Base(s.templatePath), letter: "cover-letter.typ"},
+		{
+			ID: "folio", Name: "Folio", Features: []string{"markers", "uppercaseTitles", "letterInResumeFont"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Folio", Description: "Formal serif type, centered headings and fine navy rules for research and professional practice.",
+				Style: json.RawMessage(`{"template":"folio","accent":"#233e60","font":"Libertinus Serif","fontSize":11,"margin":0.75,"leader":"none","bullet":"disc","paragraphMarker":"none"}`)}},
+		},
+		{
+			ID: "index", Name: "Index", Features: []string{"markers", "uppercaseTitles", "letterInResumeFont"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Index", Description: "A teal section directory down the left for scanning technical roles and project histories.",
+				Style: json.RawMessage(`{"template":"index","accent":"#08645e","font":"Source Sans 3","fontSize":10,"margin":0.55,"leader":"none","bullet":"square","paragraphMarker":"none"}`)}},
+		},
+		{
+			ID: "studio", Name: "Studio", Features: []string{"markers", "uppercaseTitles"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Studio", Description: "A lilac nameplate, rounded type and violet entry bars for creative portfolios.",
+				Style: json.RawMessage(`{"template":"studio","accent":"#5b378e","font":"Quicksand","fontSize":10,"margin":0.6,"leader":"none","bullet":"disc","paragraphMarker":"none"}`)}},
+		},
+		{
+			ID: "signal", Name: "Signal", Features: []string{"markers", "uppercaseTitles", "letterInResumeFont"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Signal", Description: "A deep blue masthead and bold section rules for communications and leadership roles.",
+				Style: json.RawMessage(`{"template":"signal","accent":"#16458a","font":"Source Sans 3","fontSize":10.5,"margin":0.6,"leader":"none","bullet":"square","paragraphMarker":"none"}`)}},
+		},
+		{
+			ID: "ledger", Name: "Ledger", Features: []string{"markers", "uppercaseTitles", "letterInResumeFont"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Ledger", Description: "Compact charcoal serif with slim shaded headings for detailed finance and legal histories.",
+				Style: json.RawMessage(`{"template":"ledger","accent":"#35383c","font":"Libertinus Serif","fontSize":10,"margin":0.55,"leader":"dotted","bullet":"disc","paragraphMarker":"none"}`)}},
+		},
+		{
+			ID: "trail", Name: "Trail", Features: []string{"markers", "uppercaseTitles"},
+			file: filepath.Base(s.templatePath), letter: "cover-letter.typ",
+			Presets: []Preset{{Name: "Trail", Description: "Forest green timeline markers and a serif name for education, fieldwork and community roles.",
+				Style: json.RawMessage(`{"template":"trail","accent":"#286044","font":"Source Sans 3","fontSize":10.5,"margin":0.65,"leader":"none","bullet":"disc","paragraphMarker":"none"}`)}},
+		},
 	}, localTemplates...)
 }
 

@@ -20,7 +20,15 @@
 // with a faint line-drawn vintage road bike in the page background, top right
 // of the first page, as tall as the header plus most of the top margin. As
 // background it stays out of the PDF text layer and may sit behind text.
-#let classic-bike = st.at("template", default: "") == "classic-bike"
+#let design = st.at("template", default: "")
+#let classic-bike = design == "classic-bike"
+#let folio = design == "folio"
+#let index-layout = design == "index"
+#let studio = design == "studio"
+#let signal = design == "signal"
+#let ledger = design == "ledger"
+#let trail = design == "trail"
+#let classic = design == "" or classic-bike
 #let bike-lift = 0.75 * st.margin * 1in
 #let bike-height = state("bike-height", none)
 #let bike-ratio = 1720 / 1060 // viewBox width / height
@@ -226,30 +234,81 @@
 })
 
 #set list(marker: marker, indent: 1.4em, body-indent: 0.7em, spacing: 0.4em)
+#set par(leading: 0.32em, spacing: 0.35em) if ledger
 
 // Space above a section, in `base` units: a bare `em` here would resolve
 // against the heading's own (larger) text size, so it would differ from the
 // same `em` in body text, e.g. the side-by-side columns wrapper.
-#let section-gap = 2.1 * base
-#show heading.where(level: 1): it => block(above: section-gap, below: 0.85em, sticky: true, {
-  box(rect(width: 0.95 * base, height: 0.95 * base, fill: accent))
-  h(1.1 * base)
-  text(size: 1.32 * base, weight: "bold", fill: accent, upper(it.body))
+#let section-gap = (if classic { 2.1 } else if ledger { 1 } else if index-layout { 1.25 } else { 1.6 }) * base
+#let body-indent = if classic { 2.05 * base } else { 0pt }
+#show heading.where(level: 1): it => block(above: section-gap, below: if ledger { 0.5em } else { 0.85em }, sticky: true, {
+  if folio {
+    let rule = box(width: 1fr, baseline: -0.32em, line(length: 100%, stroke: 0.45pt + accent.lighten(45%)))
+    rule
+    h(0.9em)
+    text(size: 1.22 * base, style: "italic", fill: accent, it.body)
+    h(0.9em)
+    rule
+  } else if signal {
+    text(size: 1.25 * base, fill: accent, weight: "bold", it.body)
+    h(0.8em)
+    box(width: 1fr, baseline: -0.3em, line(length: 100%, stroke: 1.6pt + accent))
+  } else if ledger {
+    block(width: 100%, fill: accent.lighten(91%), inset: (x: 0.5em, y: 0.35em),
+      text(weight: "bold", fill: accent, upper(it.body)))
+  } else if trail {
+    text(font: "Libertinus Serif", size: 1.42 * base, style: "italic", fill: accent, it.body)
+  } else if index-layout or studio {
+    text(size: (if studio { 1.45 } else { 1.1 }) * base, weight: "bold", fill: accent, it.body)
+  } else {
+    box(rect(width: 0.95 * base, height: 0.95 * base, fill: accent))
+    h(1.1 * base)
+    text(size: 1.32 * base, weight: "bold", fill: accent, upper(it.body))
+  }
 })
 
 // ── Header ──────────────────────────────────────────────────────────────────
-#let header = align(center, {
+#let headlines = basics.headline.enumerate().map(((i, h)) => field("basics.headline." + str(i), h))
+#let contacts = (basics.contacts.enumerate()
+  .filter(((i, c)) => c.text != "")
+  .map(((i, c)) => field("basics.contacts." + str(i), if c.url != "" { link(c.url, c.text) } else { c.text }))
+)
+#let header = if classic { align(center, {
   block(below: 0.7em, text(size: 2.25 * base, weight: "bold", fill: accent, field("basics.name", upper(basics.name))))
   if basics.headline.len() > 0 {
-    block(below: 0.65em, text(size: 1.3 * base, fill: muted, basics.headline.enumerate().map(((i, h)) => field("basics.headline." + str(i), h)).join(" // ")))
+    block(below: 0.65em, text(size: 1.3 * base, fill: muted, headlines.join(" // ")))
   }
   let sep = [ #box(circle(radius: 0.17 * base, fill: muted), baseline: -0.2 * base) ]
-  text(size: 0.95 * base, fill: accent, basics.contacts
-    .enumerate()
-    .filter(((i, c)) => c.text != "")
-    .map(((i, c)) => field("basics.contacts." + str(i), if c.url != "" { link(c.url, c.text) } else { c.text }))
-    .join(sep))
-})
+  text(size: 0.95 * base, fill: accent, contacts.join(sep))
+}) } else {
+  let identity = {
+    let name-size = if studio { 3.1 } else if ledger { 2.1 } else { 2.65 }
+    block(below: if ledger { 0.4em } else { 0.75em }, text(size: name-size * base,
+      font: if trail { "Libertinus Serif" } else { st.font },
+      weight: if folio or trail { "regular" } else { "bold" },
+      fill: if signal { white } else { accent }, field("basics.name", basics.name)))
+    if headlines.len() > 0 {
+      par(text(size: 1.15 * base, style: if folio { "italic" } else { "normal" }, headlines.join(h(1em))))
+    }
+  }
+  if index-layout or ledger {
+    grid(columns: (1fr, auto), column-gutter: 1em, align: (left, right + horizon),
+      identity, text(size: 0.95 * base, contacts.join(linebreak())))
+  } else if signal {
+    block(width: 100%, fill: accent.darken(35%), inset: 1.3em, text(fill: white, identity))
+    if contacts.len() > 0 {
+      block(above: 0.75em, align(right, text(size: 0.95 * base, contacts.join(h(1.3em)))))
+    }
+  } else {
+    block(width: 100%, fill: if studio { accent.lighten(91%) }, inset: if studio { 1.25em } else { 0pt }, {
+      set align(center) if folio or trail
+      identity
+      if contacts.len() > 0 {
+        block(above: 0.85em, text(size: 0.95 * base, fill: muted, contacts.join(h(1.3em))))
+      }
+    })
+  }
+}
 #if classic-bike { context bike-height.update(measure(width: page.width - 2 * st.margin * 1in, header).height + bike-lift) }
 #header
 
@@ -266,10 +325,15 @@
   }
 }
 
-#let entry(e, caps, at) = block(breakable: false, above: 1.1em, below: 0pt, {
-  set par(spacing: 0.4em)
+#let entry(e, caps, at) = block(breakable: false, above: if ledger { 0.65em } else { 1.1em }, below: 0pt,
+  stroke: if studio { (left: 2pt + accent) } else if trail { (left: 0.7pt + accent.lighten(60%)) },
+  inset: if studio or trail { (left: 1em) } else { 0pt }, {
+  if trail {
+    place(dx: -1.25em, dy: 0.1em, circle(radius: 0.25em, fill: accent))
+  }
+  set par(spacing: if ledger { 0.25em } else { 0.4em })
   let title = if caps { upper(e.title) } else { e.title }
-  par(text(weight: "bold", fill: accent)[#field(at + ".title", title) #leader #field(at + ".date", e.date)])
+  par(text(weight: "bold", fill: if classic { accent } else { ink })[#field(at + ".title", title) #leader #field(at + ".date", e.date)])
   if e.subtitle != "" or e.location != "" {
     par(text(style: "italic", fill: accent)[#field(at + ".subtitle", rich(e.subtitle)) #h(1fr) #field(at + ".location", e.location)])
   }
@@ -338,7 +402,7 @@
   // Table rows share one text edge; side-by-side columns each have their own.
   let gutter = table and has-icons(cols.map(((c, at)) => c))
   if table {
-    let rule = (paint: muted, thickness: 0.6pt, dash: "dotted")
+    let rule = if classic { (paint: muted, thickness: 0.6pt, dash: "dotted") } else { 0.4pt + accent.lighten(75%) }
     let pad-y = 0.5em
     grid(
       columns: (auto, 1fr),
@@ -367,7 +431,7 @@
       ..cols.map(((c, at)) => layout(size => {
         let body = {
           heading(level: 1, field(at + ".title", c.title))
-          pad(left: 2.05 * base, column-lines(c, at, has-icons((c,))))
+          pad(left: body-indent, column-lines(c, at, has-icons((c,))))
         }
         mark(at, "cell", width: size.width / 1pt, height: measure(body, width: size.width).height / 1pt)
         body
@@ -379,14 +443,20 @@
 // ── Body ────────────────────────────────────────────────────────────────────
 #for (i, sec) in data.sections.enumerate().filter(((i, sec)) => shown(sec)) {
   let at = "sections." + str(i)
-  if sec.title != "" { heading(level: 1, field(at + ".title", sec.title)) }
+  let title = if sec.title != "" { heading(level: 1, field(at + ".title", sec.title)) }
+  let body = {
+    if sec.kind == "text" { text-section(sec, at) }
+    else if sec.kind == "entries" { entries-section(sec, at) }
+    else if sec.kind == "columns" { columns-section(sec, at) }
+  }
   if sec.kind == "columns" and sec.at("variant", default: "table") == "sections" {
-    columns-section(sec, at)
+    title
+    body
+  } else if index-layout and sec.title != "" {
+    block(above: section-gap, width: 100%, stroke: (top: 0.6pt + accent.lighten(55%)), inset: (top: 0.85em),
+      grid(columns: (19%, 1fr), column-gutter: 1em, title, body))
   } else {
-    pad(left: 2.05 * base, {
-      if sec.kind == "text" { text-section(sec, at) }
-      else if sec.kind == "entries" { entries-section(sec, at) }
-      else if sec.kind == "columns" { columns-section(sec, at) }
-    })
+    title
+    pad(left: body-indent, body)
   }
 }

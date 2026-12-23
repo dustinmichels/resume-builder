@@ -31,6 +31,10 @@ Rerunning is a no-op when the cask already matches.
 
 ## What's in a release
 
+Both packaging tasks build the editor, CLI and Mac app from a fresh copy of Git-tracked files. Edits to tracked
+files are included in `release:package`, but new files must be added to Git first. Ignored personal templates,
+icons and Go extensions stay available in `dev`, `app` and `install:testing` only, not in public packages.
+
 | Asset                                  | Built by                   | Holds                                                                     |
 | -------------------------------------- | -------------------------- | ------------------------------------------------------------------------- |
 | `resume-builder-<os>-<arch>.tar.gz/.zip` | `scripts/package.sh`     | `resume-builder` (`-tags release`, editor and templates embedded), the Typst binary pinned in `mise.toml`, Typst's license |

@@ -2,6 +2,11 @@
 
 ## 2026-12-23
 
+- **Public releases** now package only Git-tracked sources, keeping personal templates and icons local.
+
+- **Six new resume templates** in Style: Folio, Index, Studio, Signal, Ledger and Trail, ranging from compact serif
+  layouts to a bold masthead and a career timeline.
+
 - **Applied or open**: "Mark as applied" in the resume menu records the date in an `applied` file in the resume's
   folder; the menu lists starred resumes, then open ones, then applied ones (tagged), each newest first.
 
